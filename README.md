@@ -114,7 +114,7 @@ nothing deploys from a feature branch.
 | Amman's weather: the half-day it is for, fetching and caching, the snow rule, `?weather=` previews, the caption line | [`src/scripts/weather.ts`](src/scripts/weather.ts) |
 | Amman's weather in the sky: clouds, overcast, dust and fog tints, the veil over stars, lightning (both renderers) | [`src/scripts/sky/weather.ts`](src/scripts/sky/weather.ts) |
 | Amman at its real time of day, including the Citadel, church, King Abdullah I Mosque, Jordan Gate, Roman Theatre, hills and lighting (§3c) | [`src/components/Skyline.astro`](src/components/Skyline.astro) |
-| Abdali towers and boulevard, including the W and curved glass tower | [`src/components/Abdali.astro`](src/components/Abdali.astro) |
+| Abdali towers, including the W, the curved glass tower, and the white terraces with their podium | [`src/components/Abdali.astro`](src/components/Abdali.astro) |
 | Moving traffic and street lights | [`src/components/AmmanRoad.astro`](src/components/AmmanRoad.astro) |
 | House of Wisdom diagram | [`src/components/Council.astro`](src/components/Council.astro) |
 | Blog schema and routes | [`src/content.config.ts`](src/content.config.ts), [`src/pages/blog/`](src/pages/blog/) |
@@ -684,6 +684,12 @@ if the spelling differs (it's "Shedar", not "Schedar").
   and unlit shapes never share a path.
 - **The lamps draw from their own random sequence** (`Skyline.astro::P`), like the trees, so
   lighting more or fewer windows (`LAMPS`) never reshuffles the houses.
+- ⚠ **The white terraces' podium is defined in two files** (owner's request, 2026-12-13). Its shape
+  is `Abdali.astro::PODIUM`, in the terraces' own coordinates; its lit windows are
+  `Skyline.astro::PODIUM_WINDOWS` and `onPilaster`, which convert those coordinates through the
+  terraces' `translate(106 34) scale(.905 .87)`. Move or resize one and update the other, or windows
+  land on the pilasters and the towers' floors show through the podium. Windows it hides are
+  skipped only after their random draws, so every other window keeps its place.
 - **Trees grow behind the houses, from their own random sequence** (`Skyline.astro::grove`, `R`).
   Each grove is its own layer, drawn just before the row of houses in front of it, so the houses
   hide the trunks and the crowns show over the roofs. The trees' random numbers are separate from
@@ -747,6 +753,40 @@ if the spelling differs (it's "Shedar", not "Schedar").
   (`prepareGalaxies`); painted on first use, they all fell right on the bang. Verify a change
   here by timing frames in Playwright's WebKit at `deviceScaleFactor: 2`, not only in Chrome,
   which hid the problem (Chrome stayed at 120 fps).
+- ⚠ **Stars and motes are drawn in groups, never with a state change per point**
+  (`sky/journey.ts::drawStars`, `clusters`, `LEVELS`, `byGroup`). Unlike what you'd expect,
+  WebKit's sky cost is the number of canvas calls, not pixels: setting `globalAlpha` and
+  `fillStyle` for each of some 3,000 stars took 6–12 ms a frame on a throttled laptop (the sky held
+  near 25 fps), while dropping the canvas to 1× barely helped (2026-12-13). Each frame collects the
+  points in view, sorts them by color and brightness with a counting sort, and sets the state once
+  per group. Brightness is rounded to `LEVELS` steps on a square-root scale, below one step of
+  8-bit color; screenshots of a seeded, frozen sky match the per-star drawing pixel for pixel.
+  Groups keep one draw call per point rather than one path per group: a screen-sized path of
+  thousands of contours may be rasterized on the CPU in Chrome `[untested]`.
+- ⚠ **The frame loop reads `scrollY` once, before it writes any plane** (`journey.ts`, `sy`). In
+  Chrome, reading `scrollY` after a style write forces a full restyle and layout on the spot; the
+  loop used to read it three times between writes and paid about four forced layouts a frame
+  (Chrome trace, 2026-12-13). New code in `render`, `caption` or `send` uses `sy`, never
+  `scrollY`, `getBoundingClientRect` or `offsetHeight`.
+- **Nothing animates out of sight.** A plane or part that is fully transparent gets `.is-away`
+  (`journey.ts::place`, `placeParts`), which pauses every animation inside it (`global.css`): the
+  hero's stardust, the bobbing visuals, the council's pulses. The skyline's beacons, flock,
+  pigeons and groves, and the weather layer's mist, rain and snow, pause while the city is out of
+  view (`.skyline.in-view` and `section.city-in-view`, set by the observer in `Skyline.astro`).
+  Running unseen, they restyled and laid out the hidden page every frame. A new animation inside a
+  stop or the city is covered; one anywhere else needs its own pause. Incidental: a visual resumes
+  where it paused, so its bob is not in phase with the clock.
+- **`--r` is registered without inheritance** (`@property --r` in `global.css`), so a card's reveal
+  restyles the card alone, not every line of text in it. It must be read on the element it is set
+  on; `--a` inherits on purpose, since the title's glyphs read it.
+- **The globe is painted in time slices, not row counts** (`sky/earth.ts::step(budget)`, budgets
+  in `sky/journey.ts::render`): 1.5 ms of a frame while the camera moves, 3 ms while it rests,
+  12 ms once Earth is a stop away. A fixed count of photograph rows added up to 25 ms to every
+  frame of the first flight into "About me", where that pass begins.
+- ⚠ **Benchmark on mains power, against a baseline in the same session.** On a 25 W charger at
+  7% battery, an M4 Max ran the unchanged sky about ten times slower and Chrome held every page,
+  even a blank one, at 30 fps; on 65 W both engines held 60 fps (2026-12-13). Compare work per
+  frame (the worker's draw time, Chrome's style and layout time), not only the frame rate.
 - ⚠ **After the bang the whole view grows from a point around the center** (`sky/journey.ts`, `scale`), so
   anything that fills "the screen" must fill what the screen would show at full size: the star
   culling bounds (`drawStars`, `reach`). A plain `fillRect(0, 0, w, h)` there showed as a
