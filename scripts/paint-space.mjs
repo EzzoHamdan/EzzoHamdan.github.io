@@ -111,38 +111,9 @@ async function galaxy(name, [angle, tilt, pitch, color]) {
   await save(name, data, side);
 }
 
-// Turbulent clouds at two different scales. The worker flies through these
-// with independently projected layers of stellar nurseries and dust.
-async function clouds() {
-  const side = 1536;
-  const data = new Uint8ClampedArray(side * side * 3);
-  for (let j = 0; j < side; j++)
-    for (let i = 0; i < side; i++) {
-      const x = (i / side - 0.5) * 5,
-        y = (j / side - 0.5) * 5;
-      const q = turbulence(x + 14, y + 3);
-      const p = turbulence(x + 21, y + 17);
-      const u = x + 0.68 * q,
-        v = y + 0.65 * p;
-      const f = turbulence(u * 2 + 24, v * 2 + 32, 9);
-      const d = turbulence(u * 5 + 2 + f, v * 5, 7);
-      const filaments = exp(-abs(f + 0.22 * q) * 13);
-      const mask = ease(clamp((2.49 - sqrt(x * x + y * y)) * 1.4));
-      const opacity = mask * (0.4 + 0.6 * clamp(1 - d * 1.5)) * (0.78 + random() * 0.37);
-      const k = opacity * (0.3 + filaments) * exp(f * 1.85 + 0.6 * d);
-      const warm = clamp(0.28 + q * 0.9 + f * 0.5);
-      const o = 3 * (j * side + i);
-      data[o] = k * (41 + 115 * warm);
-      data[o + 1] = k * (71 - 12 * warm);
-      data[o + 2] = k * (159 - 32 * warm);
-    }
-  await save('veil', data, side);
-}
-
 async function save(name, data, side) {
   const img = sharp(data, { raw: { width: side, height: side, channels: 3 } });
   const file = new URL(name + '.webp', out);
   await img.webp({ quality: 89, effort: 6 }).toFile(file.pathname);
 }
 for (const entry of Object.entries(discs)) await galaxy(...entry);
-await clouds();

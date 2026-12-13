@@ -234,11 +234,11 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let leanX = 0, leanY = 0, leaned = false;
   let galaxies: Galaxy[] = [];
   let lang: 'en' | 'ar' = 'en';
-  const textures = new Map<string, ImageBitmap>();
-  const requested = new Set<string>();
+  const textures = new Map<GalaxyKind, ImageBitmap>();
+  const requested = new Set<GalaxyKind>();
   // Additive emission maps are loaded as each region approaches. Keep the
   // original generated portraits as an offline/decoding fallback.
-  async function requestMap(name: string) {
+  async function requestMap(name: GalaxyKind) {
     if (requested.has(name)) return;
     requested.add(name);
     try {
@@ -250,7 +250,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       if (name === 'milkyway') milkyWay = undefined;
       drawnKey = '';
     } catch {
-      /* paintGalaxy and the procedural mist still work */
+      /* Keep the generated galaxy if the image is unavailable. */
     }
   }
   const glint = radialSprite(64, [
@@ -606,27 +606,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // Two broad, distant banks of gas and the much closer mist at launch.
-  function vapor(amount: number, depth: number) {
-    const veil = textures.get('veil');
-    if (!veil || amount < 0.005) return;
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 2; i++) {
-      const side = i === 0 ? -1 : 1;
-      const drift = depth * (0.65 + i * 0.25) + clock * 0.019;
-      const size = Math.max(h, w) * (1.16 + 0.35 * Math.sin(drift * 0.44));
-      const x = cx + side * (0.38 * w + 0.08 * w * Math.sin(drift)) - dx * (1 + i);
-      const y = cy + 0.34 * h * Math.cos(drift + i * 3) - dy * (1 + i);
-      ctx.save();
-      ctx.globalAlpha = clamp(amount * (1 - i * 0.23));
-      ctx.translate(x, y);
-      ctx.rotate(i * 2.6 + drift * 0.11);
-      ctx.drawImage(veil, -size / 2, -size / 2, size, size);
-      ctx.restore();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
   function drawStars(time: number, dim: number, twinkle: number, reach = 1) {
     const near = NEAR * F;
     // How far off screen to keep stars: farther while the view is scaled down around the center
@@ -787,7 +766,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       // The void: nothing yet, not even darkness's color
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, w, h);
-      vapor(.18 * smooth(.03,.15,u), u*4);
       if (genesis) drawGenesis(glow, 0, 1, dt, intact);
       return;
     }
@@ -815,11 +793,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
       ctx.translate(-cx, -cy);
-    }
-    // Leave the nebula behind as the view closes in on Earth.
-    if (L < 2) {
-      const mist = (0.26 + 0.44 * (1 - cosmos)) * (1 - 0.65 * smooth(0.3, 0.9, L));
-      vapor(born * mist * (1 - smooth(1, 2, L)), u * 1.6);
     }
     // Galaxies and their color dim in a fast flight (a jump), so they never flash past
     drawSpace(born * cosmos * (1 - pre) * (1 - 0.54 * smooth(6 * F, 20 * F, Math.abs(speed))));
@@ -1029,7 +1002,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       switch (msg.type) {
         case 'init':
           lang = msg.lang;
-          void requestMap('veil');
           reduced = msg.reducedMotion;
         // falls through
         case 'resize':

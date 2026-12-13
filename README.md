@@ -36,7 +36,7 @@
   loads after the page has painted. Everything else is HTML and CSS.
 - **The galaxy journey** uses perspective panels at 900 × 560 px and above. Smaller screens
   keep native text scrolling with the same sky behind it. Reduced motion selects the dome.
-- **Galaxy art** lives in `public/space/` (about 1.3 MB total). Regenerate it with
+- **Galaxy art** lives in `public/space/` (about 1 MB total). Regenerate it with
   `node scripts/paint-space.mjs` after changing the artwork. The build uses the checked-in files.
 - **The Earth's photographs** (`src/assets/earth/`, about 350 KB) are fetched only in the galaxy
   journey, once the reader is past the first title; until then, and if they fail, the globe is
@@ -242,8 +242,8 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 
 Each galaxy grows as the section is read. The renderer loads the spiral arms and dust lanes
 from local WebP files as the camera approaches. `galaxies.ts` draws a fallback if loading fails.
-Nearby stars have their own projected depth, and two layers of mist drift past the lens. The caption at the bottom names it and gives the distance from
-Earth, which counts down on a log scale between places (`journey.ts::distanceAt`, units from
+Nearby stars have their own projected depth. The caption names each galaxy and shows the
+distance from Earth, which counts down on a log scale between places (`journey.ts::distanceAt`, units from
 millions of light-years down to km in `formatDistance`), slowest at each stop.
 
 **The beginning** (`sky/genesis.ts::GENESIS`, `sky/journey.ts::drawGenesis` and `drawDust`,
