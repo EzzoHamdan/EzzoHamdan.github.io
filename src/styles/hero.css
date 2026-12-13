@@ -215,10 +215,7 @@
   }
   .stardust i:nth-child(3n) { width: 1px; height: 1px; }
   .in-view .mouse::before { animation: wheel 2.4s ease-in-out infinite; }
-  /* The fixed hero stays inside the viewport even after its fade. */
-  .hero:not(.in-view) i,
-  .journey .hero:not(.is-settled) .stardust i,
-  .journey .hero:not(.is-settled) .mouse::before { animation-play-state: paused; }
+  .hero:not(.in-view) i { animation-play-state: paused; }
   .meteor {
     position: absolute;
     width: 160px;

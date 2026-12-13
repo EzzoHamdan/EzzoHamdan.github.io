@@ -94,7 +94,7 @@ const PACE = 0.95;
  */
 const WEIGHT: Record<Kind, number> = { hero: 5.25, title: 0.65, panel: 1 };
 /** How long the camera takes to catch up with the scroll position, in seconds. */
-const LAG = 0.083;
+const LAG = 0.115;
 /**
  * A menu jump that crosses the beginning or the homecoming slows down through them, so the Big
  * Bang and the dive home play as they do when scrolled slowly: milliseconds of flight per unit of
@@ -209,8 +209,7 @@ const UNITS: [number, string, string, string, string][] = [
   [1 / 525_960, 'light-minute', 'دقيقة ضوئية', 'دقيقتان ضوئيتان', 'دقائق ضوئية'],
   [1 / 31_557_600, 'light-second', 'ثانية ضوئية', 'ثانيتان ضوئيتان', 'ثوانٍ ضوئية'],
 ];
-const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const group = (n: number) => grouped.format(n);
+const group = (n: number) => Math.round(n).toLocaleString('en-US');
 /** Two significant figures: 31, 2.7, 0.45. */
 const round2 = (n: number) => (n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10));
 
@@ -325,7 +324,6 @@ export function startJourney() {
   let vw = 0, vh = 0, F = 1000, cy = 0, contactTop = 0, horizonFromContact = NaN, textFromContact = NaN;
   /** Scroll positions of the homecoming's stages, after the last stop. */
   let homeY: number[] = [];
-  let positions: number[] = [];
   let sink: ((msg: JourneyMessage) => void) | null = null;
 
   // As the card grows, leave more space below it for the flight controls.
@@ -363,7 +361,6 @@ export function startJourney() {
 
     // The sections become the scroll track. Their boundaries sit halfway between stops, shifted
     // half a screen so the header highlights the section of the stop being read
-    positions = [...stops.map((s) => s.y), ...homeY];
     contactTop = homeY[homeY.length - 1] + PACE * vh * 0.45 + vh;
     const track = sections.filter((sec) => stops.some((s) => s.section === sec.id));
     let top = 0;
@@ -409,7 +406,7 @@ export function startJourney() {
   /** Position along the route, in stops (the homecoming's stages included), for a scroll position. */
   function routeAt(y: number) {
     if (y <= 0) return 0;
-    const ys = positions;
+    const ys = [...stops.map((s) => s.y), ...homeY];
     for (let i = 0; i < ys.length - 1; i++) {
       if (y < ys[i + 1]) return i + (y - ys[i]) / (ys[i + 1] - ys[i]);
     }
@@ -433,7 +430,8 @@ export function startJourney() {
     // hold still, so a wheel notch either side of a panel is still readable.
     const i = Math.floor(u);
     const t = u - i;
-    return STRIDE * F * (i + .075 * t + .925 * smooth(.15, .85, t));
+    const k = smooth(.22, .78, t);
+    return STRIDE * F * (i + .035 * t + .965 * k);
   }
 
   // The mouse's lean moves the camera a little across; near things shift more than far ones
@@ -454,7 +452,8 @@ export function startJourney() {
       const D = STRIDE * F * i - zP + F * p.fit * (1 + p.dz);
       let opacity = 0;
       let transform = 'none';
-      if (shown && D > 0.42 * F && D < 5.2 * F) {
+      let reveal = 0;
+      if (shown && D > 0.3 * F && D < 6 * F) {
         const x = s.side * p.x * vw * (p.card ? p.fit : 1) - camX;
         const y = p.y * vh - camY - p.raise * p.fit;
         const approach = smooth(.05, .75, Math.abs(i - zP / (STRIDE * F)));
@@ -465,14 +464,16 @@ export function startJourney() {
         transform = `translate(${(scale * x).toFixed(1)}px,${(scale * y).toFixed(1)}px) scale(${scale.toFixed(5)}) perspective(${D.toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)`;
         // Fades in from far ahead, out as it passes close by
         opacity = smooth(5.2 * F, 3.2 * F, D) * (1 - smooth(0.8 * F, 0.42 * F, D)) * (1 - 0.6 * warp);
+        reveal = smooth(4.8 * F, 1.7 * F, D);
       }
       frameOpacity = Math.max(frameOpacity, opacity);
-      const key = `${transform}|${opacity.toFixed(3)}`;
+      const key = `${transform}|${opacity.toFixed(3)}|${reveal.toFixed(3)}`;
       if (key === p.last) continue;
       p.last = key;
       p.el.style.transform = transform;
       p.el.style.opacity = opacity.toFixed(3);
       p.el.style.zIndex = String(Math.round(100 - (D / F) * 10));
+      p.el.style.setProperty('--r', reveal.toFixed(3));
     }
     // Stops already passed stay above the ones ahead, since they are nearer. (No visibility
     // toggling: a hidden part couldn't take keyboard focus, which is how a far stop is reached)
@@ -489,10 +490,12 @@ export function startJourney() {
     const hold = F * s.fit;
     let transform = 'none';
     let opacity = 1;
+    let reveal = 1;
     let letters = 1;
     const settled = a >= 1 - SETTLED && b <= SETTLED;
     if (a <= 0 || b >= 1) {
       opacity = 0;
+      reveal = 0;
       letters = 0;
     } else if (a < 1) {
       // Arriving: still in space while the camera approaches, swinging flat into the center
@@ -502,6 +505,7 @@ export function startJourney() {
       const y = s.lift * 0.4 * vh * k ** 1.6;
       transform = `perspective(${F}px) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${(F - D).toFixed(1)}px) rotateY(${(-s.side * 38 * k ** 1.2).toFixed(2)}deg) rotateX(${(s.lift * 9 * k ** 1.2).toFixed(2)}deg)`;
       opacity = smooth(0, 0.35, a);
+      reveal = smooth(0.08, 0.8, a);
       letters = smooth(0.15, 1, a);
     } else if (b > 0 && s.kind === 'hero') {
       // Move into the landscape as the first light appears beyond it.
@@ -522,14 +526,15 @@ export function startJourney() {
       transform = `perspective(${F}px) translateZ(${(F - hold).toFixed(1)}px)`;
     }
     opacity *= 1 - 0.6 * warp;
-    const key = `${transform}|${opacity.toFixed(3)}|${letters.toFixed(3)}|${b > 0}|${settled}`;
+    const key = `${transform}|${opacity.toFixed(3)}|${reveal.toFixed(3)}|${letters.toFixed(3)}|${b > 0}|${settled}`;
     if (key === s.last) return opacity;
     s.last = key;
     const st = s.el.style;
     st.transform = transform;
     st.opacity = opacity.toFixed(3);
     st.zIndex = b > 0 ? '6' : '5';
-    if (s.kind === 'title') st.setProperty('--a', letters.toFixed(3));
+    st.setProperty('--r', reveal.toFixed(3));
+    st.setProperty('--a', letters.toFixed(3));
     s.el.classList.toggle('is-settled', settled);
     return opacity;
   }
@@ -611,14 +616,16 @@ export function startJourney() {
     if (!viewCaption) return;
     const near = stops[Math.min(lastStop, Math.round(u))];
     const stage = Math.round(u) - lastStop - 1;
-    const progress = landing();
-    const hideTools = u < .14 || progress > .35;
-    if (tools.hidden !== hideTools) tools.hidden = hideTools;
+    const arrived = landing() > .35;
+    tools.hidden = u < .14 || arrived;
     const section = near.section === 'hero' ? 'about' : near.section;
     if (read.hash !== '#' + section) read.hash = section;
+    if (contact && scrollY + vh * 1.5 > contactTop) {
+      contact.style.setProperty('--descent', (1 - landing()).toFixed(3));
+    }
     // Between the hero and the first title lies the beginning (sky/journey.ts::GENESIS)
     const key =
-      progress > 0.35
+      landing() > 0.35
         ? 'home'
         : stage >= 0
           ? HOME_STAGES[Math.min(stage, HOME_STAGES.length - 1)]
@@ -674,9 +681,7 @@ export function startJourney() {
 
   // The camera follows the scroll position with a little lag, so wheel steps glide
   let target = 0, eased = 0, rate = 0, lastZ = 0, lastTime = 0, running = false;
-  let scrollTop = scrollY;
-  const landingAt = (y: number) => clamp(1 - (contactTop - y) / vh);
-  const landing = () => landingAt(scrollTop);
+  const landing = () => clamp(1 - (contactTop - scrollY) / vh);
 
   interface Flight {
     y0: number;
@@ -705,7 +710,7 @@ export function startJourney() {
   const glide = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
   function send(z: number, speed: number) {
-    const top = contactTop - scrollTop;
+    const top = contactTop - scrollY;
     sink?.({
       type: 'camera',
       z,
@@ -729,7 +734,6 @@ export function startJourney() {
       const k = flight.pace ? cruise(t) : glide(t);
       const y = flight.pace ? pacedY(flight.pace, k) : flight.y0 + (flight.y1 - flight.y0) * k;
       scrollTo({ top: y, behavior: 'instant' });
-      scrollTop = y;
       eased = target = routeAt(y);
       const z = flight.pace ? flightZ(eased) : flight.z0 + (flight.z1 - flight.z0) * k;
       const speed = (z - lastZ) / Math.max(.001, dt);
@@ -771,14 +775,9 @@ export function startJourney() {
     requestAnimationFrame(frame);
   }
 
-  function readScroll() {
-    scrollTop = scrollY;
-    return routeAt(scrollTop);
-  }
-
   function onScroll() {
     if (flight) return;
-    target = readScroll();
+    target = routeAt(scrollY);
     wake();
   }
 
@@ -800,6 +799,9 @@ export function startJourney() {
     const most = ((dt * 1350) / paceAt(start)) * (to < from ? REWIND - (REWIND - 1) * inBlast : 1);
     return to > from ? Math.min(to, start + most) : Math.max(to, start - most);
   }
+
+  /** How far the landing in Amman has come at a scroll position (as `landing`, for any y). */
+  const landingAt = (y: number) => clamp(1 - (contactTop - y) / vh);
 
   /**
    * The camera for a paced flight: as cameraZ, but without slowing near each stop, so the flight
@@ -904,7 +906,7 @@ export function startJourney() {
   const takeOver = () => {
     if (!flight) return;
     flight = null;
-    target = readScroll();
+    target = routeAt(scrollY);
   };
   addEventListener('wheel', takeOver, { passive: true });
   addEventListener('touchstart', takeOver, { passive: true });
@@ -926,7 +928,7 @@ export function startJourney() {
   // Start where the reader was: an anchor in the address, or the place they reloaded at
   history.scrollRestoration = 'manual';
   layout();
-  eased = target = readScroll();
+  eased = target = routeAt(scrollY);
   const anchor = location.hash.slice(1);
   const memoryKey = `journey:${location.pathname}`;
   let saved = NaN;
@@ -940,7 +942,7 @@ export function startJourney() {
   const start = anchor ? targetFor(anchor) : reload && Number.isFinite(saved) ? saved : null;
   if (start !== null) {
     scrollTo({ top: start, behavior: 'instant' });
-    eased = target = readScroll();
+    eased = target = routeAt(scrollY);
   }
   render(eased, 0);
   lastZ = cameraZ(eased);
@@ -957,7 +959,7 @@ export function startJourney() {
       const y = targetFor(anchor);
       if (y === null || location.hash.slice(1) !== anchor) return;
       scrollTo({ top: y, behavior: 'instant' });
-      eased = target = readScroll();
+      eased = target = routeAt(scrollY);
       lastZ = cameraZ(eased);
       wake();
     });
@@ -1129,6 +1131,7 @@ export function startCompactJourney() {
       (box.height - Number(skyline.dataset.horizon)) * (r.height / box.height);
     const textY = words.getBoundingClientRect().bottom;
     hero.style.setProperty('--opening', String(1 - smooth(0.01, 0.19, u)));
+    city.style.setProperty('--descent', (1 - end).toFixed(3));
     const label = skyLabel(end);
     if (caption.textContent !== label) caption.textContent = label;
     caption.hidden = !label;

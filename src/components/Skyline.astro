@@ -1016,98 +1016,100 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
     <ellipse cx="1160" cy="199" rx="620" ry="173" fill="url(#amman-halo)" opacity=".8" />
   </g>
   {ridges.map((hill, i) => (
-    <g>
+    <g class="city-plane" style={`--depth:${9 + i * 8}px`}>
       <path d={hill.path} style={`fill:${D.far[i]}`} opacity={.32 + .26 * i} />
       <path d={hill.lamps} stroke="#ffdd96" style="opacity:var(--lamps,0)" />
     </g>
   ))}
   {
     drawn.map((l, index) => (
-      <g transform={l.transform}>
-        {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
-        {l.caps && <path class="snowcap" d={l.caps} />}
-        {l.strokes.map((st) => <path d={st.d} fill="none" style={st.style} stroke-width={st.width} stroke-linecap="round" />)}
-        {index === gateLayer && (
-          <Fragment>
-            {gates.map(({ x, y }, i) => (
-              <g transform={`translate(${x + (i ? 44 : 0)} ${y}) scale(${i ? -1 : 1} ${(217-y)/130})`}>
-                <path d="M22 3V-6" stroke="#94a9c4" />
-                <path d="M4 1V-5L40 5V12Z" style={`fill:${D.gate[0]}`} />
-                <path d="M0 0L44 12V130H0Z" fill="url(#gate-glass)" />
-                <path d="M0 0L7 2V130H0ZM39 11L44 12V130H39Z" style={`fill:${D.gate[0]}`} />
-                <path d="M7 2L39 11V54L7 109Z" fill="url(#amman-reflection)" opacity=".68" />
-                <path d="M0 0L44 12V130H0Z" fill="url(#gate-floors)" />
-                <path d="M0 130V0L44 12V130M8 2V130M38 11V130" stroke="#afd6fd" stroke-opacity=".65" fill="none" />
-                <path d="M0 0L44 12M1 53H43M1 117H43" stroke="#1a2e49" stroke-width="2" />
-                <path d="M0 129V0L44 12V132M8 3V131" stroke="#40cbff" stroke-width="1.4" fill="none" style="opacity:var(--lamps,0)" />
+      <g class="city-plane" style={`--depth:${Math.round(20 + 168 * (index / drawn.length) ** 1.5)}px`}>
+        <g transform={l.transform}>
+          {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
+          {l.caps && <path class="snowcap" d={l.caps} />}
+          {l.strokes.map((st) => <path d={st.d} fill="none" style={st.style} stroke-width={st.width} stroke-linecap="round" />)}
+          {index === gateLayer && (
+            <Fragment>
+              {gates.map(({ x, y }, i) => (
+                <g transform={`translate(${x + (i ? 44 : 0)} ${y}) scale(${i ? -1 : 1} ${(217-y)/130})`}>
+                  <path d="M22 3V-6" stroke="#94a9c4" />
+                  <path d="M4 1V-5L40 5V12Z" style={`fill:${D.gate[0]}`} />
+                  <path d="M0 0L44 12V130H0Z" fill="url(#gate-glass)" />
+                  <path d="M0 0L7 2V130H0ZM39 11L44 12V130H39Z" style={`fill:${D.gate[0]}`} />
+                  <path d="M7 2L39 11V54L7 109Z" fill="url(#amman-reflection)" opacity=".68" />
+                  <path d="M0 0L44 12V130H0Z" fill="url(#gate-floors)" />
+                  <path d="M0 130V0L44 12V130M8 2V130M38 11V130" stroke="#afd6fd" stroke-opacity=".65" fill="none" />
+                  <path d="M0 0L44 12M1 53H43M1 117H43" stroke="#1a2e49" stroke-width="2" />
+                  <path d="M0 129V0L44 12V132M8 3V131" stroke="#40cbff" stroke-width="1.4" fill="none" style="opacity:var(--lamps,0)" />
+                </g>
+              ))}
+              <path d="M689 217H735V210H800V217H846V262H689Z" style={`fill:${D.limestone[1]}`} />
+              <path d="M750 210l6 -9h22l7 9ZM696 220H838V230H696Z" style={`fill:${D.gate[2]}`} />
+              <path d="M699 224H837" stroke="#ffda9c" stroke-dasharray="3 3" stroke-width="5" style="opacity:var(--lamps,0)" />
+              <g style="opacity:var(--lamps,0)">
+                {gateLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
               </g>
-            ))}
-            <path d="M689 217H735V210H800V217H846V262H689Z" style={`fill:${D.limestone[1]}`} />
-            <path d="M750 210l6 -9h22l7 9ZM696 220H838V230H696Z" style={`fill:${D.gate[2]}`} />
-            <path d="M699 224H837" stroke="#ffda9c" stroke-dasharray="3 3" stroke-width="5" style="opacity:var(--lamps,0)" />
-            <g style="opacity:var(--lamps,0)">
-              {gateLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
-            </g>
-          </Fragment>
-        )}
-        {index === abdaliLayer && (
-          <Fragment>
-            <Abdali glass={D.silver} brass={D.bronze} stone={D.limestone} />
-            <g style="opacity:var(--lamps,0)">
-              {officeLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
-            </g>
-          </Fragment>
-        )}
-        {index === churchLayer && (
-          <g>
-            <path d="M377 181L418 184 446 205V271H377Z" style={`fill:${D.limestone[1]}`} />
-            <path d="M378 180Q396 177 415 181Q436 181 444 204L396 202Z" style={`fill:${D.limestone[2]}`} />
-            <path d="M401 206L449 209 442 199 395 197Z" style={`fill:${D.limestone[4]}`} />
-            {[404, 414, 424, 434].map(x => (
-              <g transform={`translate(${x} 208)`}>
-                <path d="M-2 35V1H0V35" style={`fill:${D.limestone[0]}`} />
-                <path d="M1 23V7Q1 4 4 2Q7 4 7 7V23Z" style={`fill:${D.limestone[3]}`} />
-                <path d="M3 20V7H5V20Z" fill="#ffcb71" style="opacity:var(--lamps,0)" />
+            </Fragment>
+          )}
+          {index === abdaliLayer && (
+            <Fragment>
+              <Abdali glass={D.silver} brass={D.bronze} stone={D.limestone} />
+              <g style="opacity:var(--lamps,0)">
+                {officeLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
               </g>
-            ))}
-            <path d="M352 267V206Q354 186 377 178Q399 186 402 206V267Z" style={`fill:${D.limestone[0]}`} />
-            <path d="M351 207Q354 185 377 177Q400 185 403 207" fill="none" stroke-width="2" style={`stroke:${D.limestone[2]}`} />
-            <path d="M363 218V204Q367 194 377 191Q387 194 391 204V218Z" style={`fill:${D.limestone[3]}`} />
-            <path d="M366 216V204M388 216V204M377 192V219" stroke="#ffbf60" stroke-width="2.5" style="opacity:var(--lights,0)" />
-            <path d="M377 185V221M366 198H388" stroke="#b9533d" stroke-width="3.5" />
-            <path d="M368 252V229Q370 222 377 220Q384 222 386 229V252Z" style={`fill:${D.limestone[3]}`} />
-            <path d="M356 206V247M398 206V247M377 224V248" stroke-width="1.5" style={`stroke:${D.limestone[2]}`} />
-          </g>
-        )}
-        {index === mosqueLayer && (
-          <path d="M500 229C510 169 610 169 620 229Z" fill="url(#tilework)" opacity=".56" />
-        )}
-        {index === citadelLayer && (
-          <g transform="translate(307 105)">
-            <path d="M0 119V-3" stroke="#cec3b5" stroke-width="1.6" />
-            <circle r="2" cy="-3" fill="#ffc674" />
-            <path d="M0 0Q10 -4 21 0T41 0V21Q31 25 21 21T0 21Z" fill="#fff7e4" />
-            <path d="M0 0Q10 -4 21 0T41 0V7Q31 11 21 7T0 7Z" fill="#121325" />
-            <path d="M0 14Q10 10 21 14T41 14V21Q31 25 21 21T0 21Z" fill="#008452" />
-            <path d="M0 0L21 9 0 21Z" fill="#dc243d" />
-            <path d="M7 6l.9 2 2.2-.8-1 2 1.8 1.5-2.3.1.1 2.2L7 11.5 5.3 13l.1-2.2-2.3-.1L5 9.2l-1-2 2.2.8Z" fill="white" />
-          </g>
-        )}
-        {index === 0 && (
-          <g style="opacity:var(--lamps,0)">
-            <defs><path id="amman-road" d="M-10 223Q212 201 396 234T808 241T1200 230T1450 244" fill="none" /></defs>
-            <use href="#amman-road" stroke="#ffad6470" stroke-width="2" />
-            <use href="#amman-road" class="traffic" stroke="#fff4c1" stroke-width="1.5" stroke-dasharray="2 17 4 36 3 38" />
-            <use href="#amman-road" class="traffic" stroke="#ff866f" stroke-width="1.6" stroke-dasharray="4 21 2 32 3 38" y="2" />
-          </g>
-        )}
-        {l.lamps.map((g) => <path class:list={['lamp', { cool: g.cool }]} style={`--t:${g.tier}`} d={g.d} />)}
-        {l.lights.map((w) => (
-          <rect class:list={['lit', { fades: w.out < 70 }]} x={w.x} y={w.y} width={w.w} height={w.h} style={`--out:${w.out}%`} />
-        ))}
-        {l.greens.map((g) => <circle class="green" cx={g.x} cy={g.y} r={g.r} />)}
-        {index === roadLayer && <AmmanRoad />}
-        {l.beacons.map((b, i) => <circle class="beacon" cx={b.x} cy={b.y} r="1.8" style={`animation-delay:${-i * 0.8}s`} />)}
+            </Fragment>
+          )}
+          {index === churchLayer && (
+            <g>
+              <path d="M377 181L418 184 446 205V271H377Z" style={`fill:${D.limestone[1]}`} />
+              <path d="M378 180Q396 177 415 181Q436 181 444 204L396 202Z" style={`fill:${D.limestone[2]}`} />
+              <path d="M401 206L449 209 442 199 395 197Z" style={`fill:${D.limestone[4]}`} />
+              {[404, 414, 424, 434].map(x => (
+                <g transform={`translate(${x} 208)`}>
+                  <path d="M-2 35V1H0V35" style={`fill:${D.limestone[0]}`} />
+                  <path d="M1 23V7Q1 4 4 2Q7 4 7 7V23Z" style={`fill:${D.limestone[3]}`} />
+                  <path d="M3 20V7H5V20Z" fill="#ffcb71" style="opacity:var(--lamps,0)" />
+                </g>
+              ))}
+              <path d="M352 267V206Q354 186 377 178Q399 186 402 206V267Z" style={`fill:${D.limestone[0]}`} />
+              <path d="M351 207Q354 185 377 177Q400 185 403 207" fill="none" stroke-width="2" style={`stroke:${D.limestone[2]}`} />
+              <path d="M363 218V204Q367 194 377 191Q387 194 391 204V218Z" style={`fill:${D.limestone[3]}`} />
+              <path d="M366 216V204M388 216V204M377 192V219" stroke="#ffbf60" stroke-width="2.5" style="opacity:var(--lights,0)" />
+              <path d="M377 185V221M366 198H388" stroke="#b9533d" stroke-width="3.5" />
+              <path d="M368 252V229Q370 222 377 220Q384 222 386 229V252Z" style={`fill:${D.limestone[3]}`} />
+              <path d="M356 206V247M398 206V247M377 224V248" stroke-width="1.5" style={`stroke:${D.limestone[2]}`} />
+            </g>
+          )}
+          {index === mosqueLayer && (
+            <path d="M500 229C510 169 610 169 620 229Z" fill="url(#tilework)" opacity=".56" />
+          )}
+          {index === citadelLayer && (
+            <g transform="translate(307 105)">
+              <path d="M0 119V-3" stroke="#cec3b5" stroke-width="1.6" />
+              <circle r="2" cy="-3" fill="#ffc674" />
+              <path d="M0 0Q10 -4 21 0T41 0V21Q31 25 21 21T0 21Z" fill="#fff7e4" />
+              <path d="M0 0Q10 -4 21 0T41 0V7Q31 11 21 7T0 7Z" fill="#121325" />
+              <path d="M0 14Q10 10 21 14T41 14V21Q31 25 21 21T0 21Z" fill="#008452" />
+              <path d="M0 0L21 9 0 21Z" fill="#dc243d" />
+              <path d="M7 6l.9 2 2.2-.8-1 2 1.8 1.5-2.3.1.1 2.2L7 11.5 5.3 13l.1-2.2-2.3-.1L5 9.2l-1-2 2.2.8Z" fill="white" />
+            </g>
+          )}
+          {index === 0 && (
+            <g style="opacity:var(--lamps,0)">
+              <defs><path id="amman-road" d="M-10 223Q212 201 396 234T808 241T1200 230T1450 244" fill="none" /></defs>
+              <use href="#amman-road" stroke="#ffad6470" stroke-width="2" />
+              <use href="#amman-road" class="traffic" stroke="#fff4c1" stroke-width="1.5" stroke-dasharray="2 17 4 36 3 38" />
+              <use href="#amman-road" class="traffic" stroke="#ff866f" stroke-width="1.6" stroke-dasharray="4 21 2 32 3 38" y="2" />
+            </g>
+          )}
+          {l.lamps.map((g) => <path class:list={['lamp', { cool: g.cool }]} style={`--t:${g.tier}`} d={g.d} />)}
+          {l.lights.map((w) => (
+            <rect class:list={['lit', { fades: w.out < 70 }]} x={w.x} y={w.y} width={w.w} height={w.h} style={`--out:${w.out}%`} />
+          ))}
+          {l.greens.map((g) => <circle class="green" cx={g.x} cy={g.y} r={g.r} />)}
+          {index === roadLayer && <AmmanRoad />}
+          {l.beacons.map((b, i) => <circle class="beacon" cx={b.x} cy={b.y} r="1.8" style={`animation-delay:${-i * 0.8}s`} />)}
+        </g>
       </g>
     ))
   }
@@ -1163,11 +1165,8 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   const scene = svg?.closest<HTMLElement>('section');
   if (svg?.dataset.looks) {
     new IntersectionObserver(([entry]) => {
-      // Leave the skyline cached until most of the descent is complete.
-      // The wide mobile scene can only intersect across the viewport width.
-      const visibleHeight = entry.intersectionRect.height;
-      svg.classList.toggle('in-view', visibleHeight >= entry.boundingClientRect.height * .7);
-    }, { threshold: [0, .2, .3, .4, .5, .6, .7, .8, .9, 1] }).observe(svg);
+      svg.classList.toggle('in-view', entry.isIntersecting);
+    }).observe(svg);
     // Eight hex digits (RGBA) per color, the looks in LOOKS order, separated by spaces
     const palettes = svg.dataset.looks.split(' ').map((run) =>
       Array.from({ length: run.length / 8 }, (_, i) => [0, 2, 4, 6].map((j) => parseInt(run.slice(i * 8 + j, i * 8 + j + 2), 16))),

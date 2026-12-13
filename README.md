@@ -353,12 +353,12 @@ The Solar System is turned so the Sun lies on the same side of Earth as the dayl
 `solar.ts` draws the planets with exaggerated sizes, the asteroid belt, rings and labels in
 the page language. The Sun has a local surface and corona map (`sun.webp`), animated prominences
 and a gradient fallback. The clouds on Earth are procedural. Amman has a separate weather
-layer. Its hills, towers and houses scroll together as a single SVG layer during the landing.
+layer. Its hills, illuminated towers and houses rise at different rates as the camera lands.
 
 ```text
 scroll ─► journey.ts: routeAt(scrollY) = position in stops (u)
-            │  eased (LAG 0.083 s)
-            ├─► place(stop, arrive, depart): CSS perspective(F) transform, opacity, --a
+            │  eased (LAG 0.115 s)
+            ├─► place(stop, arrive, depart): CSS perspective(F) transform, opacity, --r, --a
             │       (F = 0.72 × viewport width, the same focal length the stars use)
             └─► "camera" message per frame: z = STRIDE·F·along(u), speed, u, landing, skyline y
                      ▼
@@ -428,8 +428,8 @@ share per kind of stop; the hero's sets the beginning's length), `HOME_WEIGHT` (
 homecoming stage), `LAG` (camera easing); the beginning's timing is `sky/genesis.ts::GENESIS`, its
 nebula is `SHEETS`, `PALETTES`, `DEPTH` and `paint` in `sky/nebula.ts`; the arrive and
 depart paths are in `place`, a jump's duration is the `ms` line in `flyTo`, and the places'
-distances are `DISTANCE`. The panel coordinates are in the `data-at` attributes in
-`ProfilePage.astro`, projected by `placeParts` in `journey.ts`. The idle drift's amplitudes are the `dz`, `dx`, `dy` lines
+distances are `DISTANCE`. The parallax depths are the `--depth` and `calc(var(--px) * …)` values in
+`global.css` (the galaxy journey block). The idle drift's amplitudes are the `dz`, `dx`, `dy` lines
 in `sky/journey.ts::render`. The homecoming's
 zoom is `homeLevel`, `ZOOM` and `ECLIPTIC_TILT` in `sky/journey.ts`; the globe's colors are at the
 top of `sky/earth.ts`. In `src/scripts/sky/journey.ts`:
@@ -638,9 +638,6 @@ if the spelling differs (it's "Shedar", not "Schedar").
   deliberate for a personal site.
 - **The sky runs in a Web Worker** via `OffscreenCanvas`. Browsers without it fall back to the same
   renderer on the main thread, which is why `sky/renderer.ts` is imported in two places.
-  During flight, `paceBuffer` in `sky/journey.ts` lowers the sky canvas resolution when frames
-  consistently take too long and restores it as performance recovers. Text and the SVG skyline
-  stay at native resolution.
 - ⚠ **`src/data/sky.json` is generated.** Hand edits are lost the next time
   `scripts/make-sky-catalog.mjs` runs. It is BSD-3-Clause data (see Credits).
 - ⚠ **`fov` in `camera()` is the angle from the center of view to a screen corner,** not half of

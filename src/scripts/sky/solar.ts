@@ -24,24 +24,28 @@ const belt = Array.from({ length: 1400 }, () => ({
   size: 0.3 + Math.random() * 0.98,
 }));
 
-export function asteroidBelt(ctx: Context, x: number, y: number, scale: number, tilt: number, time: number, width: number, height: number) {
+export function asteroidBelt(ctx: Context, x: number, y: number, scale: number, tilt: number, time: number) {
   ctx.fillStyle = '#c5c9e5';
   for (const b of belt) {
     const a = b.a + (time * 0.025) / b.r;
     const size = b.size * Math.min(2, scale / 120);
-    const px = x + scale * b.r * Math.cos(a);
-    if (px < -size || px > width) continue;
-    const py = y + scale * (tilt * b.r * Math.sin(a) + b.y);
-    if (py >= -size && py <= height) ctx.fillRect(px, py, size, size);
+    ctx.fillRect(x + scale * b.r * Math.cos(a), y + scale * (tilt * b.r * Math.sin(a) + b.y), size, size);
   }
 }
 
-export function drawSun(ctx: Context, x: number, y: number, r: number, clock: number, corona: CanvasImageSource, portrait?: ImageBitmap) {
+export function drawSun(ctx: Context, x: number, y: number, r: number, clock: number, portrait?: ImageBitmap) {
   ctx.save();
   ctx.translate(x, y);
   const opacity = ctx.globalAlpha;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.drawImage(corona, -9 * r, -9 * r, 18 * r, 18 * r);
+  const halo = ctx.createRadialGradient(0, 0, r, 0, 0, r * 9);
+  halo.addColorStop(0, '#ff8731b8');
+  halo.addColorStop(0.04, '#ff741969');
+  halo.addColorStop(0.15, '#ff56182e');
+  halo.addColorStop(0.44, '#f848180e');
+  halo.addColorStop(1, '#eb321000');
+  ctx.fillStyle = halo;
+  ctx.fillRect(-9 * r, -9 * r, 18 * r, 18 * r);
 
   // A broad, soft diffraction streak falls off well before the outer planets.
   ctx.save();
@@ -63,6 +67,7 @@ export function drawSun(ctx: Context, x: number, y: number, r: number, clock: nu
     ctx.fillStyle = '#070300';
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingQuality = 'medium';
     ctx.rotate(clock * 0.018);
     ctx.drawImage(portrait, -3 * r, -3 * r, 6 * r, 6 * r);
   } else {
