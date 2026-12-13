@@ -816,19 +816,18 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.scale(scale, scale);
       ctx.translate(-cx, -cy);
     }
+    // Leave the nebula behind as the view closes in on Earth.
+    if (L < 2) {
+      const mist = (0.26 + 0.44 * (1 - cosmos)) * (1 - 0.65 * smooth(0.3, 0.9, L));
+      vapor(born * mist * (1 - smooth(1, 2, L)), u * 1.6);
+    }
     // Galaxies and their color dim in a fast flight (a jump), so they never flash past
-    vapor(born * (1-pre) * (.26 + .44 * (1-cosmos)) * (1-.65*smooth(.3,.9,L)), u*1.6);
     drawSpace(born * cosmos * (1 - pre) * (1 - 0.54 * smooth(6 * F, 20 * F, Math.abs(speed))));
     // Home fades into Amman's sky as the city comes into view; by day the stars go with it
     const homeFade = 1 - smooth(.09, .56, end);
     drawHomeBack(L, homeFade);
     drawStars(now / 1000, born * behindGas * (1 - (1 - starlight) * landed) * (1 - veil), twinkle, 1 / scale);
     drawHomeFront(L, homeFade);
-    // Backlit haze as the globe dissolves into the city sky.
-    if (end > 0 && veil < 1) {
-      const haze = smooth(0, .54, end) * (1 - smooth(.54, 1, end));
-      vapor((.74 * haze + .075 * landed) * (1 - veil), 26 + end);
-    }
     if (scaled) ctx.restore();
 
     if (!reduced) {
