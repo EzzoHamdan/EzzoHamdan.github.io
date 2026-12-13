@@ -33,44 +33,71 @@ export function asteroidBelt(ctx: Context, x: number, y: number, scale: number, 
   }
 }
 
-export function drawSun(ctx: Context, x: number, y: number, r: number, clock: number) {
+export function drawSun(ctx: Context, x: number, y: number, r: number, clock: number, portrait?: ImageBitmap) {
   ctx.save();
   ctx.translate(x, y);
+  const opacity = ctx.globalAlpha;
   ctx.globalCompositeOperation = 'lighter';
-  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 10);
-  for (const [k, c] of [
-    [0, '#fffbe7'],
-    [0.096, '#fff3ab'],
-    [0.115, '#ff9d3aee'],
-    [0.19, '#ff753992'],
-    [0.42, '#fe62392c'],
-    [1, '#c8491200'],
-  ] as const)
-    halo.addColorStop(k, c);
+  const halo = ctx.createRadialGradient(0, 0, r, 0, 0, r * 9);
+  halo.addColorStop(0, '#ff8731b8');
+  halo.addColorStop(0.04, '#ff741969');
+  halo.addColorStop(0.15, '#ff56182e');
+  halo.addColorStop(0.44, '#f848180e');
+  halo.addColorStop(1, '#eb321000');
   ctx.fillStyle = halo;
-  ctx.fillRect(-10 * r, -10 * r, 20 * r, 20 * r);
-  const flare = ctx.createLinearGradient(-14 * r, 0, 14 * r, 0);
-  flare.addColorStop(0, '#ff9b4100');
-  flare.addColorStop(0.5, '#ffe4bdb0');
-  flare.addColorStop(1, '#ff9b4100');
-  ctx.fillStyle = flare;
-  ctx.fillRect(-14 * r, -0.65, 28 * r, 1.3);
-  ctx.rotate(clock * 0.035);
-  ctx.strokeStyle = '#ffbd4a55';
-  ctx.lineWidth = r * 0.013;
+  ctx.fillRect(-9 * r, -9 * r, 18 * r, 18 * r);
+
+  // A broad, soft diffraction streak falls off well before the outer planets.
+  ctx.save();
+  ctx.scale(9, 0.08);
+  const streak = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  streak.addColorStop(0, '#ffba65a0');
+  streak.addColorStop(0.45, '#ff922733');
+  streak.addColorStop(1, '#ff813000');
+  ctx.fillStyle = streak;
+  ctx.fillRect(-r, -r, 2 * r, 2 * r);
+  ctx.restore();
+
+  // Block background stars and orbit lines under the photosphere. The map
+  // is additive, with a disc one third of its width and a luminous rim.
+  ctx.globalCompositeOperation = 'source-over';
   ctx.beginPath();
-  for (let i = 0; i < 300; i++) {
-    const a = (i * tau) / 300;
-    const extent = r * (1.21 + 0.21 * Math.sin(19 * a + clock * 0.8) + 0.09 * Math.cos(85 * a + clock));
-    ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    ctx.quadraticCurveTo(
-      Math.cos(a + 0.15) * extent,
-      Math.sin(a + 0.15) * extent,
-      Math.cos(a + 0.18) * r,
-      Math.sin(a + 0.18) * r,
-    );
+  ctx.arc(0, 0, r, 0, tau);
+  if (portrait) {
+    ctx.fillStyle = '#070300';
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingQuality = 'medium';
+    ctx.rotate(clock * 0.018);
+    ctx.drawImage(portrait, -3 * r, -3 * r, 6 * r, 6 * r);
+  } else {
+    const sphere = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    sphere.addColorStop(0, '#fffad1');
+    sphere.addColorStop(0.82, '#ffbe41');
+    sphere.addColorStop(1, '#fa7017');
+    ctx.fillStyle = sphere;
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
   }
-  ctx.stroke();
+
+  // A few independently evolving prominences just above the limb.
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    const pulse = 0.5 + 0.5 * Math.sin(clock * (0.54 + 0.05 * i) + 2 * i);
+    const height = r * (1.04 + pulse * 0.36);
+    ctx.globalAlpha = opacity * (0.16 + 0.58 * pulse);
+    ctx.strokeStyle = '#ffac42';
+    ctx.lineWidth = Math.max(0.55, 0.013 * r);
+    ctx.beginPath();
+    ctx.moveTo(r * Math.cos(a), r * Math.sin(a));
+    ctx.quadraticCurveTo(
+      height * Math.cos(a + 0.16),
+      height * Math.sin(a + 0.16),
+      r * Math.cos(a + 0.19),
+      r * Math.sin(a + 0.19),
+    );
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

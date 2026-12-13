@@ -86,11 +86,12 @@ const MAX_STREAK = 135;
 
 /** Each section's destination, the side of the route it lies on and the color of its space. */
 // Farthest first, so the journey is a return home (distances in journey.ts::DISTANCE)
-const DESTINATIONS: Record<string, { kind: GalaxyKind; side: number; tint: number[] }> = {
-  about: { kind: 'sombrero', side: 1, tint: [168, 124, 64] },
-  experience: { kind: 'whirlpool', side: -1, tint: [160, 64, 136] },
-  projects: { kind: 'triangulum', side: 1, tint: [44, 124, 168] },
-  education: { kind: 'andromeda', side: -1, tint: [92, 74, 178] },
+// Bearing and inclination match the baked discs in scripts/paint-space.mjs.
+const DESTINATIONS: Record<string, Pick<Galaxy, 'kind' | 'side' | 'angle' | 'tilt' | 'tint'>> = {
+  about: { kind: 'sombrero', angle: -0.18, tilt: 0.166, side: 1, tint: [168, 124, 64] },
+  experience: { kind: 'whirlpool', angle: 0.25, tilt: 0.87, side: -1, tint: [160, 64, 136] },
+  projects: { kind: 'triangulum', angle: 0.5, tilt: 0.64, side: 1, tint: [44, 124, 168] },
+  education: { kind: 'andromeda', angle: -0.62, tilt: 0.3, side: -1, tint: [92, 74, 178] },
 };
 /** How much each stage of the homecoming zooms in on the next. */
 const ZOOM = 14;
@@ -133,9 +134,9 @@ const STARLIGHT: Record<Look, number> = { night: 0.85, dawn: 0.45, day: 0, dusk:
 
 interface Galaxy {
   kind: GalaxyKind;
-  x: number;
-  y: number;
-  z: number;
+  side: number;
+  angle: number;
+  tilt: number;
   tint: number[];
   first: number;
   last: number;
@@ -204,6 +205,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let z = 0, speed = 0, u = 0, home = -9, end = 0, horizonY = NaN, textY = NaN, lastStop = 99;
   let reduced = false, visible = true, started = false;
   let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(8, 14);
+  let flightDim = 0;
   let drawnKey = '';
   // Amman's weather at the end of the page: clouds, tints, the veil over stars, lightning
   let weather: SkyWeather = CLEAR_SKY;
@@ -234,11 +236,12 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let leanX = 0, leanY = 0, leaned = false;
   let galaxies: Galaxy[] = [];
   let lang: 'en' | 'ar' = 'en';
-  const textures = new Map<GalaxyKind, ImageBitmap>();
-  const requested = new Set<GalaxyKind>();
+  type Portrait = GalaxyKind | 'sun';
+  const textures = new Map<Portrait, ImageBitmap>();
+  const requested = new Set<Portrait>();
   // Additive emission maps are loaded as each region approaches. Keep the
   // original generated portraits as an offline/decoding fallback.
-  async function requestMap(name: GalaxyKind) {
+  async function requestMap(name: Portrait) {
     if (requested.has(name)) return;
     requested.add(name);
     try {
@@ -250,7 +253,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       if (name === 'milkyway') milkyWay = undefined;
       drawnKey = '';
     } catch {
-      /* Keep the generated galaxy if the image is unavailable. */
+      /* The procedural fallbacks work without image decoding. */
     }
   }
   const glint = radialSprite(64, [
@@ -259,13 +262,17 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     [0.3, '78,142,255', 0.18],
     [1, '60,90,255', 0],
   ]);
-  const motes = Array.from({ length: 540 }, () => ({
-    a: rand(0, Math.PI * 2),
-    r: rand(0.08, 0.46),
-    z: rand(-0.19, 0.19),
-    size: rand(0.45, 1.35),
-    phase: rand(0, Math.PI * 2),
-  }));
+  const motes = Array.from({ length: 540 }, () => {
+    const angle = rand(0, Math.PI * 2);
+    const radius = rand(0.08, 0.46);
+    return {
+      x: radius * Math.cos(angle),
+      y: radius * Math.sin(angle),
+      z: rand(-0.09, 0.09),
+      size: rand(0.45, 1.35),
+      phase: rand(0, Math.PI * 2),
+    };
+  });
 
   // The star field: position across the view (world units), depth when the camera is at 0, and
   // magnitude at that depth. The first `real` stars are the real sky over Amman.
@@ -304,10 +311,11 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     });
     for (let k = real; k < n; k++) {
       const d = F * rand(NEAR, FAR);
-      X[k] = ((Math.random() - 0.5) * w * 1.5 * d) / F;
-      Y[k] = ((Math.random() - 0.5) * h * 1.5 * d) / F;
+      // A uniform cross-section avoids a dense curtain of stars each
+      // time we wrap the field back to its starting depth.
+      X[k] = rand(-7.5, 7.5) * w;
+      Y[k] = rand(-7.5, 7.5) * h;
       D0[k] = d;
-      // Mostly faint, a few bright, as seen from 10 focal lengths away
       M[k] = 7.6 - 4.8 * Math.random() ** 2.5 + 5 * Math.log10(d / (10 * F));
       C[k] = Math.random() < 0.3 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.7 ? 2 : 3;
     }
@@ -320,14 +328,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     for (const leg of legs) {
       const d = DESTINATIONS[leg.id];
       if (!d) continue;
-      // Close by (1.6 focal lengths) when the section's last stop is read, off to its side
-      const at = 1.6 * F;
       galaxies.push({
-        kind: d.kind,
-        x: d.side * 0.42 * w * 1.6,
-        y: -0.28 * h * 1.6,
-        z: stride * leg.last + at,
-        tint: d.tint,
+        ...d,
         first: leg.first,
         last: leg.last,
         sprite: kept.get(d.kind),
@@ -386,17 +388,19 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
 
   /** The Milky Way, behind the stars: centered on the Sun's place in it, with a mark there. */
   function drawHomeBack(L: number, fade: number) {
-    const a = smooth(-1.8, -1, L) * (1 - smooth(0.15, 0.6, L)) * fade;
+    const a = smooth(-1.55, -0.56, L) * (1 - smooth(0.08, 0.63, L)) * fade;
     if (a < 0.01) return;
     const disc = textures.get('milkyway') ?? milkyWay;
     if (!disc) return;
     const k = (Math.min(1.23 * h, 1.06 * w) * ZOOM ** L * breath) / (2 * GALAXY_RADIUS);
     const hx = cx - dx * 0.4;
     const hy = cy - dy * 0.4;
+    ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingQuality = 'medium';
     ctx.globalAlpha = a;
     ctx.drawImage(disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
     // You are here
     const mark = smooth(-1, -0.5, L) * (1 - smooth(0.1, 0.6, L)) * fade;
     if (mark > 0.01) ripple(hx, hy, mark);
@@ -405,8 +409,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
 
   /** The Solar System and the Earth, in front of the stars. */
   function drawHomeFront(L: number, fade: number) {
-    const showSystem = smooth(0.3, 0.85, L) * (1 - smooth(1.68, 1.98, L)) * fade;
-    const showEarth = smooth(0.27, 0.74, L) * fade;
+    const showSystem = smooth(0.17, 0.73, L) * (1 - smooth(1.68, 1.98, L)) * fade;
+    const showEarth = smooth(0.15, 0.74, L) * fade;
     if (showEarth < 0.01) return;
     // Pixels per unit of orbit, and the point the zoom closes in on: the Sun, then the Earth
     const unit = Math.min(0.145 * h, 0.082 * w);
@@ -438,7 +442,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         planets.push({ key: p.key, x, y });
       }
       ctx.globalAlpha = showSystem;
-      drawSun(ctx, sx, sy, clamp(0.16 * S, 3, 85), clock);
+      drawSun(ctx, sx, sy, clamp(0.235 * S, 3, 125), clock, textures.get('sun'));
       // Back-to-front orbital order for conjunctions.
       planets.sort((a, b) => a.y - b.y);
       for (const p of planets) {
@@ -503,10 +507,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     ctx.globalAlpha = 1;
   }
 
-  /** How much a galaxy's section is the current one, for tinting space. */
-  const presence = (g: Galaxy) =>
-    smooth(g.first - 0.65, g.first - 0.08, u) * (1 - smooth(g.last + 0.12, g.last + 0.8, u));
-
   /**
    * Paint at most one galaxy a frame, before it is needed: every frame, even while nothing moves,
    * so the first ones are ready while the hero is still on screen. Painted on first use, they all
@@ -516,7 +516,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   function prepareGalaxies() {
     for (const g of galaxies) {
       if (!requested.has(g.kind) && g.first < u + 4) void requestMap(g.kind);
-      if (!g.sprite && !textures.has(g.kind) && g.first < u + 1.25) {
+      if (!g.sprite && !textures.has(g.kind) && g.first < u + 2.2) {
         g.sprite = paintGalaxy(g.kind, makeCanvas);
         drawnKey = '';
         return;
@@ -526,24 +526,17 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
 
   // Projection of a tilted volume of stars around each luminous disc.
   // The nearest particles pass the lens faster than the plane of the arms.
-  function clusters(g: Galaxy, x: number, y: number, size: number, light: number, angle: number) {
-    const edge = g.kind === 'sombrero' || g.kind === 'andromeda';
-    const tilt = edge ? 0.21 : 0.75;
-    const c = Math.cos(angle),
-      s = Math.sin(angle);
-    const travel = (u - g.first) / (g.last - g.first + 1);
+  function clusters(g: Galaxy, x: number, y: number, size: number, light: number) {
+    const c = Math.cos(g.angle), s = Math.sin(g.angle);
     for (const p of motes) {
-      const t = p.a + 0.015 * clock + 0.12 * travel;
-      const ax = p.r * Math.cos(t),
-        ay = p.r * Math.sin(t);
-      const depth = ay * (1 - tilt) + p.z;
-      const k = size / (1 + (depth * size) / (F * 2.6));
-      const flat = ay * tilt + 0.19 * p.z;
-      const sx = x + k * (ax * c - flat * s) + depth * dx;
-      const sy = y + k * (ax * s + flat * c) + depth * dy;
+      const depth = p.y * (1 - g.tilt) + p.z;
+      const k = size / (1 + depth * size / (F * 3.5));
+      const flat = p.y * g.tilt + 0.28 * p.z;
+      const sx = x + k * (p.x * c - flat * s) + depth * dx;
+      const sy = y + k * (p.x * s + flat * c) + depth * dy;
       if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
       const r = p.size * clamp(k / 800, 0.55, 1.7);
-      ctx.globalAlpha = light * (0.3 + 0.23 * Math.sin(p.phase + clock * 1.7));
+      ctx.globalAlpha = light * (0.3 + 0.18 * Math.sin(p.phase + clock * 1.4));
       if (p.size > 1.27) ctx.drawImage(glint, sx - 5 * r, sy - 5 * r, 10 * r, 10 * r);
       ctx.fillStyle = '#d4eaff';
       ctx.fillRect(sx - r / 2, sy - r / 2, r, r);
@@ -551,59 +544,50 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   }
 
   function drawSpace(fade: number) {
-    // Each region of the route has its own color, glowing around its galaxy
+    // Project a fixed bearing from the same eased camera as the star field.
+    // Compress intergalactic distances logarithmically so a galaxy remains
+    // visible across its section. Reverse travel retraces the same path.
+    const camera = home > 0 ? lastStop + home : z / stride;
+    const portrait = w < h;
+    const reach = Math.min(w * (portrait ? 1.55 : 1.08), h * 1.6);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // Filter fine stars as they recede to subpixel sizes.
+    ctx.imageSmoothingQuality = 'medium';
     for (const g of galaxies) {
-      const k = presence(g) * fade;
-      if (k < 0.01) continue;
-      const d = Math.max(0.3 * F, g.z - z - dz);
-      const x = clamp(cx + (F * (g.x - dx)) / d, 0, w);
-      const y = clamp(cy + (F * (g.y - dy)) / d, 0, h);
-      const r = Math.max(w, h) * 0.85;
+      // Portrait framing gives the next core less room to pass the previous one.
+      const approach = smooth(g.first - (portrait ? 1.35 : 2.1), g.first + 0.15, camera);
+      const departure = smooth(g.last - 0.25, g.last + (portrait || g.last === lastStop ? 1 : 1.55), camera);
+      const alpha = fade * approach * (1 - departure);
+      const disc = textures.get(g.kind) ?? g.sprite;
+      if (!disc || alpha < 0.005) continue;
+
+      const travel = (camera - g.first) / (g.last - g.first);
+      const beyond = Math.max(0, camera - g.last);
+      const scale = 0.64 * Math.exp(0.63 * travel + 0.19 * beyond * beyond) * breath;
+      const size = reach * scale;
+      const x = cx + scale * (g.side * w * (portrait ? 0.14 : 0.32) - dx);
+      const horizon = portrait ? cy : cy - 0.15 * h;
+      const y = horizon - scale * (h * (portrait ? 0.055 : 0.2) + dy);
+
+      // The faint envelope, nucleus and stellar halo share a single origin.
       let tint = tintSprites.get(g.kind);
       if (!tint) {
         const rgb = g.tint.join(',');
         tint = radialSprite(128, [
-          [0, rgb, 0.2],
-          [0.5, rgb, 0.07],
+          [0, rgb, 0.18],
+          [0.5, rgb, 0.055],
           [1, rgb, 0],
         ]);
         tintSprites.set(g.kind, tint);
       }
-      ctx.globalAlpha = k;
-      ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
-      ctx.globalAlpha = 1;
-    }
-
-    ctx.globalCompositeOperation = 'lighter';
-    // Follow each galaxy for the length of its section instead of flying
-    // past a tiny point on the last card. Overlap adjacent approaches.
-    const angles = { sombrero: -0.18, whirlpool: 0.25, triangulum: 0.5, andromeda: -0.62, milkyway: -0.35 };
-    for (const g of galaxies) {
-      const disc = textures.get(g.kind) ?? g.sprite;
-      const alpha = presence(g) * fade;
-      if (!disc || alpha < 0.005) continue;
-      const t = clamp((u - g.first + 0.5) / (g.last - g.first + 1));
-      const leave = smooth(g.last, g.last + 0.9, u);
-      const enter = smooth(g.first - 0.7, g.first + 0.4, u);
-      const angle = 0.085 * Math.sin(t * 4 + clock * 0.026) - 0.19 * leave;
-      const portrait = w < h;
-      const reach = Math.min(w * (portrait ? 1.52 : 1.08), h * 1.6);
-      const size = reach * (0.44 + 0.45 * t + 0.19 * enter + 0.98 * leave) * breath;
-      const side = Math.sign(g.x);
-      const offset = portrait ? 0.05 + 0.24 * t + 0.46 * leave : 0.12 + 0.13 * enter + 0.06 * t + 0.31 * leave;
-      const height = portrait ? -0.04 + 0.22 * t : -0.12 - 0.18 * Math.sin(t * 3.1) + 0.28 * leave;
-      const x = cx + side * w * offset - dx * (1 + t);
-      const y = cy + h * height - dy * (1 + t);
+      const r = size * 0.82;
       ctx.globalAlpha = alpha;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.drawImage(disc, -size / 2, -size / 2, size, size);
-      ctx.restore();
-      clusters(g, x, y, size, alpha, angles[g.kind] + angle);
+      ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
+      ctx.drawImage(disc, x - size / 2, y - size / 2, size, size);
+      clusters(g, x, y, size, alpha);
     }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
   }
 
   function drawStars(time: number, dim: number, twinkle: number, reach = 1) {
@@ -702,6 +686,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     // galaxies dim in fast flight. A menu jump slows down through it (journey.ts::flyTo), so it
     // plays in full
     const intact = 1 - smooth(6 * F, 20 * F, Math.abs(speed));
+    // Smooth out speed spikes at stop boundaries instead of pulsing the exposure.
+    flightDim += (smooth(8 * F, 28 * F, Math.abs(speed)) - flightDim) * (1 - Math.exp(-dt / 0.14));
     // The new universe's stars light up through the blast
     const born = banged ? 1 - (1 - smooth(GENESIS.bang + 0.1 * GENESIS.blast, GENESIS.bang + 0.85 * GENESIS.blast, u)) * intact : 1;
     const scale = 1 - (1 - (0.06 + 0.94 * grown)) * intact;
@@ -732,7 +718,10 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       photosAsked = true;
       loadEarthPhotos(EARTH_DAY, EARTH_NIGHT).then((p) => p && globe.usePhotos(p));
     }
-    if (u > lastStop - 5 && !requested.has('milkyway')) void requestMap('milkyway');
+    if (u > lastStop - 5 && !requested.has('milkyway')) {
+      void requestMap('milkyway');
+      void requestMap('sun');
+    }
     if (!milkyWay && !textures.has('milkyway') && u > lastStop - 1) {
       milkyWay = paintGalaxy('milkyway', makeCanvas);
     }
@@ -740,8 +729,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     const drift = reduced ? 0 : 1 - landed;
     const T = 2 * Math.PI * clock;
     dz = drift * 0.1 * F * Math.sin(T / 16);
-    dx = drift * w * (.012 * Math.sin(T / 21) + .032 * leanX + .056 * Math.sin(u * 1.3));
-    dy = drift * h * (.009 * Math.sin(T / 27 + 1) + .026 * leanY + .05 * Math.cos(u * 1.5));
+    dx = drift * w * (.012 * Math.sin(T / 21) + .032 * leanX);
+    dy = drift * h * (.009 * Math.sin(T / 27 + 1) + .026 * leanY);
     breath = 1 + drift * 0.015 * Math.sin(T / 16);
     const L = homeLevel(home);
     if (L > 0.3 && L < 2.5) orbitClock += dt;
@@ -795,7 +784,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.translate(-cx, -cy);
     }
     // Galaxies and their color dim in a fast flight (a jump), so they never flash past
-    drawSpace(born * cosmos * (1 - pre) * (1 - 0.54 * smooth(6 * F, 20 * F, Math.abs(speed))));
+    drawSpace(born * cosmos * (1 - pre) * (1 - 0.32 * flightDim));
     // Home fades into Amman's sky as the city comes into view; by day the stars go with it
     const homeFade = 1 - smooth(.09, .56, end);
     drawHomeBack(L, homeFade);

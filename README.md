@@ -36,7 +36,7 @@
   loads after the page has painted. Everything else is HTML and CSS.
 - **The galaxy journey** uses perspective panels at 900 × 560 px and above. Smaller screens
   keep native text scrolling with the same sky behind it. Reduced motion selects the dome.
-- **Galaxy art** lives in `public/space/` (about 1 MB total). Regenerate it with
+- **Galaxy and solar artwork** lives in `public/space/` (about 1.1 MB total). Regenerate it with
   `node scripts/paint-space.mjs` after changing the artwork. The build uses the checked-in files.
 - **The Earth's photographs** (`src/assets/earth/`, about 350 KB) are fetched only in the galaxy
   journey, once the reader is past the first title; until then, and if they fail, the globe is
@@ -240,7 +240,8 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 | *(after the last stop)* | The homecoming, below | 100,000 light-years, 4 light-hours, 22,000 km | Space, then Amman's sky |
 | `contact` | Amman at its real time of day (§3c): shooting stars while its sky is dark, some falling behind the skyline, as in the dome | (home) | Night, dawn, day or dusk |
 
-Each galaxy grows as the section is read. The renderer loads the spiral arms and dust lanes
+Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
+point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes
 from local WebP files as the camera approaches. `galaxies.ts` draws a fallback if loading fails.
 Nearby stars have their own projected depth. The caption names each galaxy and shows the
 distance from Earth, which counts down on a log scale between places (`journey.ts::distanceAt`, units from
@@ -345,8 +346,9 @@ closing in on the next destination at the center of the screen:
 | landing | The globe grows a little and fades into Amman's sky as the contact section and the skyline scroll in |
 
 The Solar System is turned so the Sun lies on the same side of Earth as the daylight on the globe.
-`solar.ts` draws the planets with exaggerated sizes, the asteroid belt, rings, the corona and
-labels in the page language. The clouds on Earth are procedural. Amman has a separate weather
+`solar.ts` draws the planets with exaggerated sizes, the asteroid belt, rings and labels in
+the page language. The Sun has a local surface and corona map (`sun.webp`), animated prominences
+and a gradient fallback. The clouds on Earth are procedural. Amman has a separate weather
 layer. Its hills, illuminated towers and houses rise at different rates as the camera lands.
 
 ```text
@@ -427,7 +429,7 @@ distances are `DISTANCE`. The parallax depths are the `--depth` and `calc(var(--
 in `sky/journey.ts::render`. The homecoming's
 zoom is `homeLevel`, `ZOOM` and `ECLIPTIC_TILT` in `sky/journey.ts`; the globe's colors are at the
 top of `sky/earth.ts`. In `src/scripts/sky/journey.ts`:
-`DESTINATIONS` (galaxy, side, tint), the galaxy offsets in `placeGalaxies`, warp is `EXPOSURE`,
+`DESTINATIONS` (galaxy, side, tint), the galaxy projection in `drawSpace`, warp is `EXPOSURE`,
 `MAX_STREAK` and the `warp` line, and the sky colors are `NIGHT`, `SPACE`, `PREDAWN`, `DAWN`. Each
 galaxy's look is defined in `scripts/paint-space.mjs` and its fallback in `galaxies.ts::paintGalaxy`.
 

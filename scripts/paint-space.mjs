@@ -111,9 +111,66 @@ async function galaxy(name, [angle, tilt, pitch, color]) {
   await save(name, data, side);
 }
 
+// An additive portrait of the Sun. Map the turbulence over a sphere so
+// granulation foreshortens at the limb. The outer field follows radial
+// streamers and arches with both feet on the surface.
+async function sun() {
+  const side = 1024;
+  const data = new Uint8ClampedArray(side * side * 3);
+  const arcs = [
+    [-2.42, 0.19, 0.26],
+    [-1.12, 0.09, 0.08],
+    [-0.28, 0.13, 0.15],
+    [0.94, 0.23, 0.19],
+    [2.74, 0.07, 0.13],
+  ];
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      const x = (i / side - 0.5) * 6;
+      const y = (j / side - 0.5) * 6;
+      const r = Math.hypot(x, y);
+      if (r >= 3) continue;
+      const o = (j * side + i) * 3;
+      const z = sqrt(Math.max(0, 1 - r * r));
+      const a = atan2(y, x);
+      const u = x / (1 + z),
+        v = y / (1 + z);
+      const flow = turbulence(6 * u + 7, 6 * v + 19, 5);
+      const lane = turbulence(24 * u + flow * 4, 24 * v + flow * 2, 5);
+      const edge = r - 1 - lane * 0.009;
+      if (edge < 0) {
+        const grain = turbulence(105 * u + lane * 3, 105 * v + lane * 2, 4);
+        const cells = turbulence(40 * u - lane, 40 * v + grain, 3);
+        const heat = clamp(0.65 + flow * 0.36 + lane * 0.36 + grain * 0.53 + cells * 0.29);
+        const spot = ease(clamp((-flow - 0.42) * 4)) * ease(clamp((-lane + 0.2) * 3));
+        const plasma = clamp(heat * (0.66 + 0.34 * z) - 0.45 * spot);
+        data[o] = 248 + 22 * plasma - 95 * spot;
+        data[o + 1] = 66 + 177 * plasma;
+        data[o + 2] = 7 + 115 * plasma ** 2;
+      } else {
+        const wind = turbulence((x / r) * 9, (y / r) * 9, 4);
+        const filaments = turbulence((x / r) * 64 + wind * edge * 13, (y / r) * 64 - 2 * edge, 4);
+        const rays = exp(wind * 2 + filaments * 1.65);
+        let light = (155 * exp(-edge * 22) + 42 * exp(-edge * 4.8) + 9 * exp(-edge * 1.3)) * rays;
+        for (const [angle, width, height] of arcs) {
+          const dx = (a - angle) / width;
+          if (abs(dx) > 1.2) continue;
+          const loop = Math.hypot(dx, edge / height) + lane * 0.11;
+          light += (160 * exp(-abs(loop - 1) * 21) + 55 * exp(-abs(loop - 0.86) * 12)) * exp(0.96 * lane);
+        }
+        light *= ease(clamp(3 - r));
+        data[o] = light;
+        data[o + 1] = light * 0.39;
+        data[o + 2] = light * 0.095;
+      }
+    }
+  await save('sun', data, side);
+}
+
 async function save(name, data, side) {
   const img = sharp(data, { raw: { width: side, height: side, channels: 3 } });
   const file = new URL(name + '.webp', out);
   await img.webp({ quality: 89, effort: 6 }).toFile(file.pathname);
 }
 for (const entry of Object.entries(discs)) await galaxy(...entry);
+await sun();
