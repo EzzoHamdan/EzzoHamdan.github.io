@@ -16,8 +16,20 @@ const rotana = Array.from({ length: 26 }, (_, i) =>
   `M911 ${106+i*5}q27 6 54 0`).join('');
 const fins = Array.from({ length: 7 }, (_, i) =>
   `M${1135+i*4} ${128-i}v110`).join('');
-const boulevard = Array.from({ length: 8 }, (_, i) =>
-  `M1183 ${217+i*6}h34l14 -6h29l16 6h58l18 -9h32`).join('');
+/*
+ * The white terraces and their podium are one building (owner's request, 2026-12-13): a tower
+ * that steps down at its eighth balcony (y 208) into a podium running east. The podium is drawn in
+ * the tower's own coordinates (its group below), so it continues the tower's materials and lines
+ * exactly: floors every 7 units at the tower's balcony heights, pilasters every 24 units from the
+ * tower's own at x 1049, glass panels between them, and an east end that turns back as the tower's
+ * side face does (14 across, 4 down). Skyline.astro keeps its lit windows clear of the pilasters.
+ */
+const PODIUM = { left: 1049, right: 1412, roof: 208, base: 278, floor: 7, bay: 24 };
+const podiumFloors = Array.from({ length: 10 }, (_, k) =>
+  `M${PODIUM.left} ${PODIUM.roof + k * PODIUM.floor}H${PODIUM.right}l14 4`).join('');
+const podiumBays = Array.from({ length: Math.ceil((PODIUM.right - PODIUM.left) / PODIUM.bay) }, (_, j) =>
+  PODIUM.left + j * PODIUM.bay);
+const podiumPilasters = podiumBays.map((x) => `M${x} ${PODIUM.roof}V${PODIUM.base}`).join('');
 ---
 <g>
   <defs>
@@ -72,7 +84,7 @@ const boulevard = Array.from({ length: 8 }, (_, i) =>
     <path d="M911 123Q940 127 965 110M911 180Q948 161 965 163M914 99V173" stroke="#fff2cc" stroke-opacity=".74" fill="none" />
     <path d="M912 103Q941 116 965 108M911 182Q948 162 965 164" stroke="#ffbe68" stroke-width="2.2" fill="none" style="opacity:var(--lamps,0)" />
   </g>
-  {/* Twin swept façades rise in front of the boulevard, one cool and one bronze. */}
+  {/* Twin swept façades, one cool and one bronze, rising behind the terraces' podium. */}
   <g transform="translate(141 -27) scale(.88 1.11)">
     <path d="M1118 254Q1107 179 1125 114L1158 100Q1150 178 1160 254Z" fill="url(#silver)" />
     <path d="M1125 114L1158 100 1155 141 1115 198Q1116 141 1125 114" fill="url(#amman-reflection)" />
@@ -86,7 +98,7 @@ const boulevard = Array.from({ length: 8 }, (_, i) =>
       <path d="M1118 254Q1107 179 1125 114L1158 100" stroke="#83dcff" stroke-width="1.7" />
     </g>
   </g>
-  {/* Two smaller angular rooftops behind the stepped shopping terraces. */}
+  {/* Two smaller angular rooftops behind the terraces' podium. */}
   <g transform="translate(303 25) scale(.755 .89)">
     <path d="M1210 232V146L1220 134 1237 163V232ZM1242 228V182L1262 157 1277 168V228Z" fill="url(#silver)" />
     <path d="M1210 146L1237 163V196ZM1242 182L1262 157V213Z" style={`fill:${glass[3]}`} />
@@ -113,25 +125,28 @@ const boulevard = Array.from({ length: 8 }, (_, i) =>
     <path d="M906 233V245M914 232V245M924 231V246" stroke="#412736" stroke-width="2" />
     <ellipse cx="916" cy="238" rx="34" ry="10" fill="url(#amman-halo)" opacity=".68" />
   </g>
-  <path d="M1057 215H1114V263H1057Z" style={`fill:${glass[3]}`} />
-  <path d="M1058 220H1114M1058 231H1114M1058 242H1114" stroke-width="3" style={`stroke:${brass[1]}`} />
-  <path d="M1183 215H1217L1231 209H1260L1276 215H1334L1352 206H1384V275H1183Z" style={`fill:${glass[3]}`} />
-  <path d={boulevard} fill="none" style={`stroke:${stone[1]}`} stroke-width="2" />
-  <g style="opacity:var(--lamps,0)" fill="none">
-    <path d="M1183 217H1217L1231 211H1260L1276 217H1334L1352 208H1384" stroke="#ffbe68" stroke-width="2.2" />
-    <path d="M936 213L997 208" stroke="#83dcff" stroke-width="1.7" />
-  </g>
-  {/* A short chamfered corner overlaps the lit bands of the boulevard. */}
+  <path d="M936 213L997 208" stroke="#83dcff" stroke-width="1.7" fill="none" style="opacity:var(--lamps,0)" />
+  {/* A short chamfered corner, rising behind the terraces' podium. */}
   <path d="M1256 261V180L1284 171 1301 179V264Z" fill="url(#silver)" />
   <path d="M1284 171L1301 179V264H1284Z" style={`fill:${glass[4]}`} />
   <path d="M1256 181L1284 173V259H1256Z" fill="url(#office-ribs)" />
   <path d="M1256 260V180L1284 171 1301 179M1284 171V257" stroke="#c6faff" opacity=".72" fill="none" />
   <path d="M1257 186L1284 177 1301 185M1257 190L1284 181" stroke="#58e4f4" fill="none" style="opacity:var(--lamps,0)" />
-  {/* White terraces below the glass drum. */}
+  {/* White terraces below the glass drum, and their podium running east (PODIUM), in front of
+      every tower it passes: the twins, the rooftops and the chamfered corner rise behind it. */}
   <g transform="translate(106 34) scale(.905 .87)">
     <path d="M1012 257V159H1024V150H1052V159L1070 163V257Z" style={`fill:${stone[0]}`} />
     <path d="M1016 161H1056L1070 165V256H1016Z" fill="url(#amman-glass)" />
     <path d={balconies} fill="none" style={`stroke:${stone[0]}`} stroke-width="2.5" />
     <path d="M1025 165V250M1049 160V250" style={`stroke:${stone[1]}`} stroke-width="2" />
+    {/* Drawn over the tower's lower side face, which the podium hides */}
+    <path d={`M${PODIUM.left} ${PODIUM.roof}H${PODIUM.right}l14 4V${PODIUM.base}H${PODIUM.left}Z`} style={`fill:${stone[0]}`} />
+    {podiumBays.map((x) => (
+      <path d={`M${x} ${PODIUM.roof}H${Math.min(PODIUM.right, x + PODIUM.bay)}V${PODIUM.base}H${x}Z`} fill="url(#amman-glass)" />
+    ))}
+    {/* The east end in shade, as the tower's side face is */}
+    <path d={`M${PODIUM.right} ${PODIUM.roof}l14 4V${PODIUM.base}H${PODIUM.right}Z`} style={`fill:${glass[4]}`} />
+    <path d={podiumFloors} fill="none" style={`stroke:${stone[0]}`} stroke-width="2.5" />
+    <path d={podiumPilasters} style={`stroke:${stone[1]}`} stroke-width="2" />
   </g>
 </g>

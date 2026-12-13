@@ -829,6 +829,15 @@ function ridge(y: number, phase: number) {
 }
 const ridges = [ridge(143, 2), ridge(168, 1)];
 
+// The podium of the white terraces (Abdali.astro, PODIUM) in this layer's coordinates: the
+// terraces' group is translate(106 34) scale(.905 .87), and its pilasters stand every 24 of its
+// units from x 1049. Its windows fill the floors between its balconies (every 6.09 units from 215)
+const PODIUM_WINDOWS = [1057, 214, 326, 253];
+const onPilaster = (x: number) => {
+  const u = (x + 1.5 - 106) / 0.905 - 1049;
+  return Math.abs(u - 24 * Math.round(u / 24)) < 3.2;
+};
+
 // Windows on the towers are batched by tint. Break up entire floors and
 // vertical service shafts to keep the light from looking like a grid.
 const gateLights = ['', '', ''];
@@ -839,14 +848,22 @@ for (const [left, top, width, bottom] of [
   [1054, 132, 43, 161], [1076, 160, 22, 207], [1025, 172, 34, 244],
   [1128, 126, 26, 242], [1172, 117, 21, 211], [1218, 173, 18, 209],
   [1242, 189, 13, 206], [1284, 96, 57, 167], [1303, 170, 41, 212], [1257, 190, 26, 238],
-  [939, 216, 55, 241], [1198, 216, 56, 247],
+  [939, 216, 55, 241],
+  // The white terraces' podium (Abdali.astro, PODIUM), last so the windows above keep their draws
+  PODIUM_WINDOWS,
 ]) {
   for (let y = top + 3; y < bottom; y += 6) {
     const density = rand() ** 1.6;
     for (let x = left + 2; x < left + width - 4; x += 5) {
       if (rand() > density || (x - left) % 25 === 17) continue;
       const tint = pick([0, 0, 1, 2]);
-      (left < 850 ? gateLights : officeLights)[tint] += `M${x} ${y}h3v${pick([2, 3])}h-3Z`;
+      const h = pick([2, 3]);
+      // Towers' floors behind the white terraces' podium stay dark, and the podium's own windows
+      // keep clear of its pilasters. Skipped only after their random draws, so every other window
+      // keeps its place in the sequence
+      if (top < PODIUM_WINDOWS[1] && y > 212 && x + 3 > 1055 && x < 1397) continue;
+      if (top === PODIUM_WINDOWS[1] && onPilaster(x)) continue;
+      (left < 850 ? gateLights : officeLights)[tint] += `M${x} ${y}h3v${h}h-3Z`;
     }
   }
 }
