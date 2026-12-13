@@ -1,4 +1,5 @@
 ---
+import AmmanRoad from './AmmanRoad.astro';
 import { LOOKS, type Look } from '../scripts/sky/astro';
 
 // Amman at first light, the last scene of the page: the low sun from the east (the left) lights
@@ -37,8 +38,8 @@ const bump = (x: number, center: number, flat: number, fall: number) => {
 
 // Colors: sunlit limestone in a few tones, lavender shadow, and the pink-lavender dawn air that
 // distance mixes into everything
-const STONES = ['#e6c99f', '#dcbd92', '#ecd5b2', '#e0c0a4', '#d4b48a'];
-const SIDE = '#907d87';
+const STONES = ['#fff1d6', '#e4bd92', '#fff5e1', '#e5b3a4', '#c8d2d9', '#e6cfbd', '#dea67f', '#f7efe5'];
+const SIDE = '#75677b';
 const ROOF = '#f8ead0';
 const WINDOW = '#43425e';
 const FRAME = '#5f86ad';
@@ -53,11 +54,14 @@ const HAZE = [190, 160, 178];
 const tone = (hex: string, haze: number) => (haze ? `${hex}~${haze}` : hex);
 
 // Terrain, in viewBox units (y grows downward)
-const far = (x: number) => 214 - 13 * Math.sin(x / 250 + 0.5) - 6 * Math.sin(x / 88 + 2) - 3 * Math.sin(x / 33);
+const far = (x: number) => 211 - 20 * Math.sin(x / 107 + 0.65) - 6 * Math.sin(x / 31)
+  - 32 * bump(x, 368, 18, 149) - 39 * bump(x, 1402, 20, 135);
 const citadel = (x: number) => 302 - 66 * bump(x, 210, 112, 66) - 1.5 * Math.sin(x / 17);
-const middle = (x: number) => 292 - 8 * Math.sin(x / 160 + 1.2) - 4 * Math.sin(x / 47);
+const middle = (x: number) => 282 - 11 * Math.sin(x / 112 + 1.2) - 5 * Math.sin(x / 39)
+  - 28 * bump(x, 20, 12, 137) - 28 * bump(x, 713, 10, 99) - 52 * bump(x, 1391, 15, 176);
 const jofeh = (x: number) => 306 - 32 * bump(x, 300, 120, 170) - 2 * Math.sin(x / 29);
-const near = (x: number) => 352 - 6 * Math.sin(x / 120 + 0.4) - 3 * Math.sin(x / 37);
+const near = (x: number) => 370 - 10 * Math.sin(x / 110 + 0.4) - 5 * Math.sin(x / 41)
+  - 26 * bump(x, 626, 21, 96) - 36 * bump(x, 1430, 23, 150);
 const HORIZON_Y = Math.ceil(Math.max(...Array.from({ length: W + 1 }, (_, x) => far(x)))) + 1;
 
 // Layers, painted in order. Within a layer, shapes of one fill share a path
@@ -176,7 +180,8 @@ interface HouseStyle {
 function house(x: number, base: number, w: number, h: number, s: HouseStyle) {
   const k = s.scale;
   const front = tone(pick(STONES), s.haze);
-  const sideW = Math.max(1.2, w * 0.15);
+  const style = Math.abs(Math.round(11 * x + base)) % 9;
+  const sideW = Math.max(1.2, w * (0.08 + 0.045 * (style % 4)));
   const face = w - sideW;
   const top = base - h;
   // Walls run on down the slope behind the next row, so no gaps show between rows; far away a
@@ -191,6 +196,7 @@ function house(x: number, base: number, w: number, h: number, s: HouseStyle) {
     return;
   }
   const near = k >= 0.9;
+  const villa = style === 1 && face > 19 * k;
   if (near) rect('url(#amman-courses)', x, top, face, h);
 
   // The roof: a parapet on some, the lit edge, the eave's shadow below it
@@ -210,7 +216,7 @@ function house(x: number, base: number, w: number, h: number, s: HouseStyle) {
     at += width + between(1.5, 5) * k;
     return px;
   };
-  if (rand() < 0.3 && face > 12 * k) {
+  if (!villa && rand() < 0.3 && face > 12 * k) {
     const rw = face * between(0.2, 0.34);
     const rh = between(4, 7) * k;
     const rx = place(rw);
@@ -220,7 +226,14 @@ function house(x: number, base: number, w: number, h: number, s: HouseStyle) {
       rect(tone(ROOF, s.haze), rx, roof - rh, rw, 1.1 * k);
     }
   }
-  const items = Math.floor(between(0, near ? 4 : 3));
+  if (villa) {
+    // Hipped terracotta roof and its shaded return.
+    const peak = roof - Math.min(10 * k, face * .24);
+    poly(tone('#c05e44', s.haze), [[x-k, roof], [x+face*.29, peak], [x+face*.76, peak], [x+face+k, roof]]);
+    poly(tone('#883f44', s.haze), [[x+face*.76, peak], [x+w+k, roof+k], [x+face+k, roof]]);
+    rect(tone('#f0ad76', s.haze), x+face*.29, peak, face*.47, k);
+  }
+  const items = villa ? 0 : Math.floor(between(0, near ? 4 : 3));
   for (let i = 0; i < items; i++) {
     const kind = pick(['tank', 'tank', 'solar', 'dish']);
     if (kind === 'tank') {
@@ -262,17 +275,37 @@ function house(x: number, base: number, w: number, h: number, s: HouseStyle) {
   const x0 = Math.round((x + 2 * k + (inner - (cols - 1) * stepX - ww) / 2) / stepX) * stepX;
   const y0 = Math.ceil((top + 4.5 * k) / stepY) * stepY;
   const gridW = (cols - 1) * stepX + ww;
-  rect(`url(#amman-win-${s.name}${pick(['', '', '-framed', '-arched'])})`, x0, y0, gridW, (rows - 1) * stepY + wh);
+  // Recessed balconies, stairwell glazing and long office windows break up
+  // the regular limestone facades. Each floor still shares its window grid.
+  if (style === 2 || style === 6) {
+    const strip = style === 2 ? x0 : x0 + gridW - ww;
+    rect(tone('#537790', s.haze), strip - k, top + 3*k, ww + 2*k, h + 12*k);
+    rect(tone('#bce5ec', s.haze), strip - k, top + 3*k, .8*k, h + 12*k);
+  }
+  if (style === 3 || style === 4) {
+    for (let r = 0; r < rows; r++) {
+      const y = y0 + stepY * r;
+      rect(tone(style === 3 ? '#688698' : '#675367', s.haze), x0-k, y-k, gridW+2*k, wh+1.5*k);
+      rect(tone('#ffe9cb', s.haze), x0-2*k, y+wh, gridW+4*k, 1.2*k);
+    }
+  }
+  rect(`url(#amman-win-${s.name}${villa || style === 4 ? '-arched' : pick(['', '', '-framed', '-arched'])})`, x0, y0, gridW, (rows - 1) * stepY + wh);
 
   if (near) {
     // Balconies with railings on some houses, a line at each floor on the rest
-    const balconies = rand() < 0.4;
+    const balconies = style === 4 || style === 7 || villa;
     const rail = tone(rand() < 0.5 ? FRAME : RAIL, s.haze);
     for (let r = 0; r < rows; r++) {
       const below = y0 + r * stepY + wh;
       if (balconies && r > 0) {
         rect(tone(ROOF, s.haze), x0 - 1.4 * k, below + 0.3 * k, gridW + 2.8 * k, 1 * k);
         rect(tone(SHADE, s.haze), x0 - 1.4 * k, below + 1.3 * k, gridW + 2.8 * k, 0.8 * k);
+        if (style === 7 || villa) {
+          const left = x0 - k;
+          rect(tone('#324f48', s.haze), left, below - 2*k, gridW*.4, 2*k);
+          rect(tone('#d65d60', s.haze), left+k, below - 3*k, 2*k, 1.6*k);
+          rect(tone('#f38f88', s.haze), left+4*k, below - 2.6*k, k, k);
+        }
         rect(rail, x0 - 1.4 * k, below - 2.2 * k, gridW + 2.8 * k, 0.55 * k);
       } else if (r < rows - 1) {
         rect(tone(SHADE, s.haze), x, below + (stepY - wh) * 0.5, face, 0.45 * k);
@@ -420,8 +453,9 @@ const windowStyles = [mid1, mid2, nearA, nearB];
 layer();
 decimals = 1;
 hill('url(#amman-far)', far);
-row(far, 0, W, [6, 12, 3, 6], 3, { ...far1, haze: 0.68 });
-row(far, 0, W, [6, 13, 3, 7], 11, { ...far1, haze: 0.58 });
+row(far, 0, W, [6, 14, 6, 14], 4, { ...far1, haze: 0.68 });
+row(far, 0, W, [7, 16, 6, 13], 15, { ...far1, haze: 0.58 });
+row(far, 0, W, [9, 20, 8, 17], 27, { ...mid1, haze: 0.52, lit: 0 });
 decimals = 10;
 line('rgba(255, 214, 160, 0.6)', 1.3, sample(far, 0, W));
 rect('url(#amman-mist)', 0, 226, W, 50);
@@ -476,6 +510,11 @@ const column = (x: number, top: number, w = 14, base = 228) => {
   rect('#f1dcb5', x, top, w * 0.62, base - top);
   rect('#c3a58b', x + w * 0.62, top, w * 0.38, base - top);
   for (let y = top + 13; y < base; y += 14) rect('rgba(150, 120, 100, 0.35)', x, y, w, 0.7);
+  for (let y = top+9; y < base; y+=21) {
+    poly('#b0977d', [[x+w,y],[x+w-3,y+1],[x+w-1,y+4],[x+w,y+9]]);
+  }
+  rect('#ffebc0',x,top,1,base-top);
+  rect('#f3d6a9',x-2,base-5,w+4,5);
   rect('rgba(160, 130, 110, 0.4)', x + w * 0.3, top, 0.6, base - top);
 };
 const capital = (x: number, y: number, w = 14) => {
@@ -538,6 +577,11 @@ for (const mx of [mosque - 88, mosque + 88]) {
     rect('#f6e7cb', mx - bw / 2, by, bw, 4.5);
     rect('#a99195', mx - bw / 2 + 1, by + 4.5, bw - 2, 2);
   }
+  for (const y of [142, 157, 200]) {
+    rect('#226f91', mx - 5.5, y, 11, 2);
+    rect('#fcd398', mx - 5.5, y+2, 11, 1);
+  }
+  for (const y of [147, 174, 185, 216]) arch('#827684', mx-2, y+7, 3, 7);
   rect('#efdcb9', mx - 4, 128, 6, 34);
   rect('#c4a78f', mx + 2, 128, 2, 34);
   dome('#e9d5b0', mx, 128, 5, 7);
@@ -567,15 +611,19 @@ decimals = 10;
 grove(middle, 0, W, 15, 2, 30, 42, 0.32, ['pine', 'cypress', 'olive', 'pine'], landmarks);
 layer();
 decimals = 1;
-row(middle, 0, W, [10, 22, 8, 16], -10, mid1, landmarks);
+row(middle, 0, W, [12, 29, 10, 30], -10, mid1, landmarks);
 minaret(764, middle(764) - 8, 30, 0.3);
 minaret(1124, middle(1124) - 8, 26, 0.3);
 decimals = 10;
 grove(middle, 0, W, 13, 9, 26, 38, 0.22, ['cypress', 'pine', 'olive', 'palm'], (x) => x > 470 && x < 650);
 layer();
 decimals = 1;
-row(middle, 0, W, [12, 26, 10, 18], 4, mid2, (x) => x > 470 && x < 650);
-rect('url(#amman-mist)', 0, 296, W, 44);
+row(middle, 0, W, [14, 34, 13, 30], 9, mid2, (x) => x > 470 && x < 650);
+// The valley between the east-side apartments, below the boulevard.
+row((x) => 335 + 9 * Math.sin(x / 50), 585, W, [16, 38, 19, 55], 0, mid2);
+row((x) => 310 + 7 * Math.sin(x / 41), 0, 147, [13, 31, 22, 53], 0, mid2);
+rect('url(#amman-mist)', 0, 286, W, 44);
+const roadLayer = layers.length - 1;
 decimals = 10;
 
 // ── The Roman Theatre, carved into Jabal al-Jofeh, houses on the hill above ──
@@ -586,7 +634,7 @@ layer();
 row(jofeh, 0, 610, [9, 18, 7, 13], 1, mid2);
 grove(jofeh, 0, 620, 6, 14, 26, 34, 0.1, ['cypress', 'olive', 'pine']);
 layer();
-row(jofeh, 0, 620, [11, 20, 8, 15], 11, nearA);
+row(jofeh, 0, 620, [13, 28, 10, 24], 14, nearA);
 minaret(96, jofeh(96) + 4, 34, 0.14);
 layer();
 kind = 'flood';
@@ -636,11 +684,11 @@ row(corner, 0, 64, [22, 34, 22, 40], 18, nearB);
 // ── The nearest houses, east of the theatre, trees rising from the gardens behind them ──
 grove(near, 560, W, 11, -2, 56, 78, 0.1, ['pine', 'palm', 'cypress', 'olive']);
 layer();
-row(near, 600, W, [20, 40, 18, 44], -8, nearA);
+row(near, 600, W, [23, 51, 26, 54], -4, nearA);
 minaret(904, near(904) - 14, 44, 0.08);
 grove(near, 600, W, 11, 24, 52, 76, 0.03, ['palm', 'cypress', 'pine', 'olive', 'palm']);
 layer();
-row(near, 610, W, [24, 50, 20, 52], 20, nearB);
+row(near, 610, W, [29, 65, 30, 69], 28, nearB);
 
 // ── Shade: the low sun lights the upper storeys first; the streets are still in shadow ──
 layer();
@@ -682,13 +730,13 @@ const snowTile = tile(
 const AIR: Record<Look, number[]> = { night: [34, 38, 68], dawn: HAZE, day: [165, 187, 216], dusk: [176, 128, 152] };
 /** How a look lights a surface: a multiplier per channel, then a lift toward white. */
 const LIGHTING: Record<Look | 'flood' | 'dome' | 'glass', [number[], number]> = {
-  night: [[0.13, 0.16, 0.29], 0],
+  night: [[0.18, 0.23, 0.38], 0],
   dawn: [[1, 1, 1], 0],
   day: [[0.99, 0.97, 1.03], 0.02],
-  dusk: [[0.88, 0.72, 0.74], 0],
+  dusk: [[0.98, 0.81, 0.78], 0],
   // At night: the landmarks under warm floodlights, the mosque's turquoise under its own, and the
   // towers' glass holding a little of the city's glow, so they stand apart from the sky
-  flood: [[0.92, 0.68, 0.44], 0],
+  flood: [[0.99, 0.75, 0.48], 0],
   dome: [[0.58, 0.88, 0.97], 0],
   glass: [[0.29, 0.42, 0.64], 0],
 };
@@ -793,7 +841,7 @@ function ridge(y: number, phase: number) {
   }
   return { path: path + 'V270Z', lamps };
 }
-const ridges = [ridge(148, 2), ridge(173, 1)];
+const ridges = [ridge(143, 2), ridge(168, 1)];
 
 // Windows on the towers are batched by tint. Break up entire floors and
 // vertical service shafts to keep the light from looking like a grid.
@@ -819,7 +867,7 @@ const D = {
   mist: def('#f3cbbd', 'mist'),
   glass: ['#aedbea', '#49798f', '#14283c'].map((c) => def(c, 'glass')),
   cap: ['#9cc6d4', '#2c4d62'].map((c) => def(c, 'glass')),
-  dome: ['#bff2f1', '#46b8c6', '#1b6f82'].map((c) => def(c, 'dome')),
+  dome: ['#c6fbff', '#289fca', '#124288'].map((c) => def(c, 'dome')),
   earth: ['#cfa98a', '#9f8074'].map((c) => def(c)),
   tread: ['#f2ddb7', '#d6ba96'].map((c) => def(c, 'flood')),
   riser: ['#cdb092', '#a98e7f'].map((c) => def(c, 'flood')),
@@ -843,7 +891,7 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
 <svg
   class="skyline"
   viewBox={`0 0 ${W} ${H}`}
-  preserveAspectRatio="xMidYMax slice"
+  preserveAspectRatio="none"
   data-horizon={HORIZON_Y}
   data-looks={looks}
   style={firstLight}
@@ -851,6 +899,10 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   focusable="false"
 >
   <defs>
+    <pattern id="tilework" width="9" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 4L4.5 0 9 4 4.5 8Z" fill="none" stroke="#d8ffff" stroke-width=".7" />
+      <path d="M2 4L4.5 1.7 7 4 4.5 6.3Z" fill="#11367e" />
+    </pattern>
     <radialGradient id="amman-daylight">
       <stop stop-color="#fff8eb" />
       <stop offset=".36" stop-color="#fff6e6" stop-opacity=".5" />
@@ -1010,11 +1062,26 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
             </g>
           </Fragment>
         )}
+        {index === 3 && (
+          <path d="M500 229C510 169 610 169 620 229Z" fill="url(#tilework)" opacity=".56" />
+        )}
+        {index === 2 && (
+          <g transform="translate(308 103)">
+            <path d="M0 119V-3" stroke="#cec3b5" stroke-width="1.6" />
+            <circle r="2" cy="-3" fill="#ffc674" />
+            <path d="M0 0Q10 -4 21 0T41 0V21Q31 25 21 21T0 21Z" fill="#fff7e4" />
+            <path d="M0 0Q10 -4 21 0T41 0V7Q31 11 21 7T0 7Z" fill="#121325" />
+            <path d="M0 14Q10 10 21 14T41 14V21Q31 25 21 21T0 21Z" fill="#008452" />
+            <path d="M0 0L21 9 0 21Z" fill="#dc243d" />
+            <path d="M7 6l.9 2 2.2-.8-1 2 1.8 1.5-2.3.1.1 2.2L7 11.5 5.3 13l.1-2.2-2.3-.1L5 9.2l-1-2 2.2.8Z" fill="white" />
+          </g>
+        )}
         {index === 0 && (
           <g style="opacity:var(--lamps,0)">
             <defs><path id="amman-road" d="M-10 223Q212 201 396 234T808 241T1200 230T1450 244" fill="none" /></defs>
             <use href="#amman-road" stroke="#ffad6470" stroke-width="2" />
-            {[0, 1, 2, 3].map(i => <use href="#amman-road" class="traffic" style={`--delay:${-13 * i}s`} />)}
+            <use href="#amman-road" class="traffic" stroke="#fff4c1" stroke-width="1.5" stroke-dasharray="2 17 4 36 3 38" />
+            <use href="#amman-road" class="traffic" stroke="#ff866f" stroke-width="1.6" stroke-dasharray="4 21 2 32 3 38" y="2" />
           </g>
         )}
         {l.lamps.map((g) => <path class:list={['lamp', { cool: g.cool }]} style={`--t:${g.tier}`} d={g.d} />)}
@@ -1022,6 +1089,7 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
           <rect class:list={['lit', { fades: w.out < 70 }]} x={w.x} y={w.y} width={w.w} height={w.h} style={`--out:${w.out}%`} />
         ))}
         {l.greens.map((g) => <circle class="green" cx={g.x} cy={g.y} r={g.r} />)}
+        {index === roadLayer && <AmmanRoad />}
         {l.beacons.map((b, i) => <circle class="beacon" cx={b.x} cy={b.y} r="1.8" style={`animation-delay:${-i * 0.8}s`} />)}
       </g>
     ))
@@ -1077,6 +1145,9 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   const svg = document.querySelector<SVGSVGElement>('.skyline');
   const scene = svg?.closest<HTMLElement>('section');
   if (svg?.dataset.looks) {
+    new IntersectionObserver(([entry]) => {
+      svg.classList.toggle('in-view', entry.isIntersecting);
+    }).observe(svg);
     // Eight hex digits (RGBA) per color, the looks in LOOKS order, separated by spaces
     const palettes = svg.dataset.looks.split(' ').map((run) =>
       Array.from({ length: run.length / 8 }, (_, i) => [0, 2, 4, 6].map((j) => parseInt(run.slice(i * 8 + j, i * 8 + j + 2), 16))),

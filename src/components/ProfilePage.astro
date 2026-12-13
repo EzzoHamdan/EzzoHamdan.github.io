@@ -11,7 +11,6 @@ import {
   certifications,
   degrees,
   experience,
-  highlights,
   orgs,
   person,
   projects,
@@ -35,8 +34,6 @@ const title =
 const and = lang === 'en' ? ' and ' : ' و';
 const comma = lang === 'en' ? ', ' : '، ';
 const orgNames = (keys: (keyof typeof orgs)[]) => keys.map((k) => t(orgs[k].name, lang)).join(and);
-const current = experience.find((r) => r.end === null)!;
-const previous = experience.filter((r) => r.end !== null);
 // A role shows two highlights per group until expanded
 const SHOWN = 2;
 const hidden = (role: (typeof experience)[number]) =>
@@ -45,7 +42,6 @@ const hidden = (role: (typeof experience)[number]) =>
 const BRAND: Record<string, string> = { '9xai': '#e5484d', z28: '#9b4dff', altibbi: '#2b6bff', iiab: '#3d8ad6', aau: '#c9a15b' };
 /** Logos drawn in light line art (AAU's gold) read on a deep midnight planet, not the pale one. */
 const DEEP = new Set(['aau']);
-const latestDegree = degrees[0];
 /*
  * In the galaxy journey a content stop is a few parts placed in space around the route
  * (journey.ts::placeParts): a card on the stop's side of the route and visuals on the other. A
@@ -82,52 +78,18 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
     <section id="about" aria-labelledby="about-title">
       <div class="container">
         <h2 id="about-title" data-stop="title">{s.sections.about.title}</h2>
-        <ul class="stats">
-          {
-            highlights.map((h) => (
-              <li>
-                <strong>{t(h.value, lang)}</strong>
-                <span>{t(h.label, lang)}</span>
-              </li>
-            ))
-          }
-        </ul>
-        <div class="two-col" data-stop="panel">
-          <div class="about-text" data-part="card">
-            <p class="intro">{t(person.intro, lang)}</p>
-            {t(person.about, lang).map((p) => <p>{p}</p>)}
+        <div data-stop="panel">
+          <div class="about-text" data-part="card" data-at="0.225,0,0">
+            <div>
+              {t(person.about, lang).map((p, i) => <p class:list={{ intro: i === 0 }}>{p}</p>)}
+            </div>
+            <dl class="facts">
+              <div><dt>{s.facts.focus}</dt><dd>{t(person.knowsAbout, lang).join(comma)}</dd></div>
+              <div><dt>{s.facts.languages}</dt><dd>{t(person.languages, lang)}</dd></div>
+              <div><dt>{s.facts.timeZone}</dt><dd><bdi dir="ltr">{person.timeZone}</bdi></dd></div>
+            </dl>
           </div>
-          <dl class="facts" data-part="visual" data-at="-0.24,0,0.12">
-            <div><dt>{s.facts.role}</dt><dd>{t(person.role, lang)}</dd></div>
-            <div class="tour-fact"><dt>{s.facts.basedIn}</dt><dd>{s.location}</dd></div>
-            <div>
-              <dt>{s.facts.current}</dt>
-              <dd>
-                <span class="fact-logos" aria-hidden="true"><Image src={current.logo} alt="" width={64} /></span>
-                {t(current.title, lang)}, {s.since} {formatMonth(current.start, lang)}
-              </dd>
-            </div>
-            <div>
-              <dt>{s.facts.previously}</dt>
-              <dd>
-                <span class="fact-logos" aria-hidden="true">{previous.map((r) => <Image src={r.logo} alt="" width={64} />)}</span>
-                {previous.map((r) => t(orgs[r.orgs[0]].name, lang)).join(comma)}
-              </dd>
-            </div>
-            <div>
-              <dt>{s.facts.education}</dt>
-              <dd>
-                <span class="fact-logos" aria-hidden="true"><Image src={latestDegree.logo} alt="" width={64} /></span>
-                {t(latestDegree.degree, lang)}, {t(orgs[latestDegree.org].name, lang)} ({latestDegree.end ?? s.present})
-              </dd>
-            </div>
-            <div class="tour-fact"><dt>{s.facts.focus}</dt><dd>{t(person.knowsAbout, lang).join(comma)}</dd></div>
-            <div class="tour-fact"><dt>{s.facts.languages}</dt><dd>{t(person.languages, lang)}</dd></div>
-            <div class="tour-fact"><dt>{s.facts.openTo}</dt><dd>{t(person.openTo, lang)}</dd></div>
-            <div><dt>{s.facts.contact}</dt><dd><a href={`mailto:${site.email}`}>{site.email}</a></dd></div>
-          </dl>
         </div>
-        <p class="sky-caption" id="sky-caption" hidden></p>
       </div>
     </section>
 
@@ -138,7 +100,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
           {
             experience.map((role) => (
               <li class="role" data-stop="panel">
-                <div class="role-mark" data-part="visual" data-at="-0.27,-0.03,0.4">
+                <div class="role-mark" data-part="visual" data-at="-0.30,0.19,0.4">
                   {/* The bank's mark is a wide band inside a square image, so it gets more of the planet */}
                   <figure class:list={['moon', { wide: role.id === 'iiab' }]} style={`--brand:${BRAND[role.id]}`} aria-hidden="true">
                     <span class="planet"><Image src={role.logo} alt="" width={240} /></span>
@@ -156,8 +118,15 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
                     <div class="role-group">
                       {g.title && <h4>{t(g.title, lang)}</h4>}
                       <ul class="bullets">
-                        {t(g.bullets, lang).map((b, i) => <li class:list={{ extra: i >= SHOWN }}>{b}</li>)}
+                        {t(g.bullets, lang).slice(0, SHOWN).map((b) => <li>{b}</li>)}
                       </ul>
+                      {t(g.bullets, lang).length > SHOWN && (
+                        <div class="extra">
+                          <ul class="bullets">
+                            {t(g.bullets, lang).slice(SHOWN).map((b) => <li>{b}</li>)}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   ))}
                   {hidden(role) > 0 && (
@@ -206,7 +175,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
                       ))}
                     </div>
                   </div>
-                  {p.featured && <div class="council-wrap" data-part="visual" data-at="-0.25,0,0.3"><Council lang={lang} /></div>}
+                  {p.featured && <div class="council-wrap" data-part="visual" data-at="-0.29,0.23,0.3"><Council lang={lang} /></div>}
                 </article>
               ));
               return group[0].featured ? cards : (
@@ -226,7 +195,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
             degrees.map((d) => (
               <li class="degree-stop" data-stop="panel">
                 {/* Like a role: the university's planet and the years on one side, the degree on the other */}
-                <div class="role-mark" data-part="visual" data-at="-0.27,-0.03,0.4">
+                <div class="role-mark" data-part="visual" data-at="-0.34,-0.28,0.4">
                   <figure class:list={['moon', { deep: DEEP.has(d.org) }]} style={`--brand:${BRAND[d.org]}`} aria-hidden="true">
                     <span class="planet"><Image src={d.logo} alt="" width={240} /></span>
                   </figure>

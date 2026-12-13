@@ -87,11 +87,11 @@ const MAX_STREAK = 135;
 /** Each section's destination, the side of the route it lies on and the color of its space. */
 // Farthest first, so the journey is a return home (distances in journey.ts::DISTANCE)
 // Bearing and inclination match the baked discs in scripts/paint-space.mjs.
-const DESTINATIONS: Record<string, Pick<Galaxy, 'kind' | 'side' | 'angle' | 'tilt' | 'tint'>> = {
-  about: { kind: 'sombrero', angle: -0.18, tilt: 0.166, side: 1, tint: [168, 124, 64] },
-  experience: { kind: 'whirlpool', angle: 0.25, tilt: 0.87, side: -1, tint: [160, 64, 136] },
-  projects: { kind: 'triangulum', angle: 0.5, tilt: 0.64, side: 1, tint: [44, 124, 168] },
-  education: { kind: 'andromeda', angle: -0.62, tilt: 0.3, side: -1, tint: [92, 74, 178] },
+const DESTINATIONS: Record<string, Pick<Galaxy, 'kind' | 'east' | 'south' | 'angle' | 'tilt' | 'tint'>> = {
+  about: { kind: 'sombrero', angle: -0.18, tilt: 0.166, east: 0.21, south: -0.05, tint: [168, 124, 64] },
+  experience: { kind: 'whirlpool', angle: 0.25, tilt: 0.87, east: -0.19, south: -0.19, tint: [160, 64, 136] },
+  projects: { kind: 'triangulum', angle: 0.5, tilt: 0.64, east: 0.18, south: -0.22, tint: [44, 124, 168] },
+  education: { kind: 'andromeda', angle: -0.62, tilt: 0.3, east: -0.175, south: 0.07, tint: [92, 74, 178] },
 };
 /** How much each stage of the homecoming zooms in on the next. */
 const ZOOM = 14;
@@ -134,7 +134,8 @@ const STARLIGHT: Record<Look, number> = { night: 0.85, dawn: 0.45, day: 0, dusk:
 
 interface Galaxy {
   kind: GalaxyKind;
-  side: number;
+  east: number;
+  south: number;
   angle: number;
   tilt: number;
   tint: number[];
@@ -392,9 +393,11 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     if (a < 0.01) return;
     const disc = textures.get('milkyway') ?? milkyWay;
     if (!disc) return;
-    const k = (Math.min(1.23 * h, 1.06 * w) * ZOOM ** L * breath) / (2 * GALAXY_RADIUS);
-    const hx = cx - dx * 0.4;
-    const hy = cy - dy * 0.4;
+    const k = (Math.min(0.96 * h, 0.94 * w) * ZOOM ** L * breath) / (2 * GALAXY_RADIUS);
+    // Frame the disc first, then bring the marked solar arm under the camera.
+    const offset = k * (1 - smooth(-0.15, 0.38, L));
+    const hx = cx - dx * 0.4 + (SUN_IN_MILKY_WAY.x - SPRITE / 2) * offset;
+    const hy = cy - dy * 0.4 + (SUN_IN_MILKY_WAY.y - SPRITE / 2) * offset;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.imageSmoothingQuality = 'medium';
@@ -549,7 +552,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     // visible across its section. Reverse travel retraces the same path.
     const camera = home > 0 ? lastStop + home : z / stride;
     const portrait = w < h;
-    const reach = Math.min(w * (portrait ? 1.55 : 1.08), h * 1.6);
+    const reach = Math.min(w * (portrait ? 1.1 : 0.73), h * 1.14);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Filter fine stars as they recede to subpixel sizes.
@@ -565,10 +568,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const travel = (camera - g.first) / (g.last - g.first);
       const beyond = Math.max(0, camera - g.last);
       const scale = 0.64 * Math.exp(0.63 * travel + 0.19 * beyond * beyond) * breath;
-      const size = reach * scale;
-      const x = cx + scale * (g.side * w * (portrait ? 0.14 : 0.32) - dx);
-      const horizon = portrait ? cy : cy - 0.15 * h;
-      const y = horizon - scale * (h * (portrait ? 0.055 : 0.2) + dy);
+      const size = reach * scale * (g.kind === 'sombrero' ? 0.78 : 1);
+      const x = cx + scale * (g.east * w * (portrait ? 0.38 : 1) - dx);
+      const y = cy + scale * (h * g.south - dy);
 
       // The faint envelope, nucleus and stellar halo share a single origin.
       let tint = tintSprites.get(g.kind);
@@ -1006,14 +1008,16 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
           buildField();
           started = true;
           break;
-        case 'route':
+        case 'route': {
+          const changed = F !== msg.focal || cy !== msg.cy;
           F = msg.focal;
           stride = msg.stride;
           cy = msg.cy;
           placeGalaxies(msg.legs);
           lastStop = Math.max(0, ...msg.legs.map((l) => l.last));
-          buildField();
+          if (changed) buildField();
           break;
+        }
         case 'camera':
           z = msg.z;
           speed = msg.speed;

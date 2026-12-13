@@ -12,7 +12,7 @@ function header() {
     '',
     `> ${person.summary.en}`,
     '',
-    `Also known as ${person.alternateName}. Based in ${person.location.en}. Open to ${person.openTo.en}. Contact: ${site.email}.`,
+    `Also known as ${person.alternateName}. Based in ${person.location.en} (${person.timeZone}). Open to ${person.openTo.en}. Contact: ${site.email}.`,
   ];
 }
 

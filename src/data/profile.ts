@@ -45,7 +45,7 @@ export const person = {
   location: { en: 'Amman, Jordan', ar: 'عمّان، الأردن' },
   /**
    * The definitional sentence, in the third person on purpose: it is what search engines and AI
-   * assistants quote (JSON-LD description, llms.txt). The page itself speaks as Ezzaldeen: `intro`.
+   * assistants quote (JSON-LD description, llms.txt). The page itself speaks as Ezzaldeen: `about`.
    */
   summary: {
     en: 'Ezzaldeen Hamdan is an AI engineer in Amman, Jordan, and a 9XAI Fellow at Al Hussein Technical University (HTU), building retrieval-augmented generation systems, data pipelines and machine learning models for production.',
@@ -55,10 +55,6 @@ export const person = {
     en: 'I build AI systems, from data pipelines and language models to open-source tools for AI agents.',
     ar: 'أبني أنظمة ذكاء اصطناعي، من خطوط معالجة البيانات والنماذج اللغوية إلى أدوات مفتوحة المصدر لوكلاء الذكاء الاصطناعي.',
   },
-  intro: {
-    en: "I'm an AI engineer based in Amman, Jordan, and an AI Fellow at Al Hussein Technical University (HTU). I work on how LLM models are adapted, combined and orchestrated, from letting one foundation model carry many specialized minds at once, to cohesive experiences across text, visuals, motion and video. Underneath it all is data: transforming vast, unruly collections into carefully curated corpora that models can genuinely learn from.",
-    ar: 'أنا مهندس ذكاء اصطناعي مقيم في عمّان، الأردن، وزميل في الذكاء الاصطناعي بجامعة الحسين التقنية. أعمل على كيفية تكييف النماذج اللغوية الكبيرة ودمجها وتنسيق عملها، من تمكين نموذج تأسيسي واحد من حمل عقول متخصصة كثيرة في آنٍ واحد، إلى تجارب متماسكة تجمع النص والمرئيات والحركة والفيديو. وفي أساس ذلك كله البيانات: تحويل مجموعات ضخمة وغير منظّمة إلى مدوّنات منتقاة بعناية تتعلّم منها النماذج حقًّا.',
-  },
   /** Short form for <meta name="description"> (aim for ≤ 160 characters). */
   description: {
     en: 'Ezzaldeen Hamdan is an AI engineer in Amman, Jordan, and a 9XAI Fellow at HTU, building RAG systems, data pipelines and machine learning models.',
@@ -66,12 +62,12 @@ export const person = {
   },
   about: {
     en: [
-      "I'm one of 20 fellows in the inaugural cohort of 9XAI, Jordan's national AI initiative hosted by the National Council for Future Technology and Al Hussein Technical University, where we develop and validate AI solutions with the country's institutional and governmental partners.",
-      'Before that, I built a production medical RAG chatbot and a duplicate-detection engine at Altibbi, and loan-repayment prediction models at z28.ai. In my own time I build open-source tools for AI agents, such as House of Wisdom, an MCP server that consults several model families at once.',
+      'How can one language model take on the work of many specialists? I explore that question by adapting models and getting them to work together across text, images, motion and video.',
+      'Much of my work starts with the training data. I turn large, messy collections of text into carefully curated datasets that models can learn from.',
     ],
     ar: [
-      'أنا واحد من 20 زميلًا في الدفعة الأولى من 9XAI، المبادرة الوطنية للذكاء الاصطناعي التي يستضيفها المجلس الوطني لتكنولوجيا المستقبل وجامعة الحسين التقنية، حيث نطوّر حلول ذكاء اصطناعي ونختبرها مع الشركاء المؤسسيين والحكوميين في الأردن.',
-      'قبل ذلك، بنيت في «الطبي» روبوت محادثة طبيًا قائمًا على التوليد المعزّز بالاسترجاع ومحرّكًا لكشف المحتوى المكرر، وبنيت في z28.ai نماذج للتنبؤ بسداد القروض. وفي وقتي الخاص أطوّر أدوات مفتوحة المصدر لوكلاء الذكاء الاصطناعي، مثل «بيت الحكمة»، وهو خادم MCP يستشير عدة عائلات من النماذج في آنٍ واحد.',
+      'كيف يمكن لنموذج لغوي واحد أن يجمع خبرات عدّة متخصّصين؟ أبحث في هذا السؤال من خلال تكييف النماذج وتنسيق عملها معًا لتجمع بين النصوص والصور والحركة والفيديو.',
+      'يبدأ جانب كبير من عملي ببيانات التدريب. أحوّل مجموعات ضخمة من النصوص غير المنظّمة إلى مجموعات بيانات منتقاة بعناية تتعلّم منها النماذج.',
     ],
   },
   knowsAbout: {
@@ -92,6 +88,7 @@ export const person = {
       'التفسير الآلي للنماذج',
     ],
   },
+  timeZone: 'UTC+3',
   languages: {
     en: 'Arabic (native), English (C2)',
     ar: 'العربية (اللغة الأم)، الإنجليزية (مستوى C2)',
@@ -392,8 +389,7 @@ export interface Degree {
 }
 
 /**
- * Degrees, newest first. Each is its own stop in the Education section, like a role, and the
- * newest is the "Education" fact in the about section. To add one: append its logo to
+ * Degrees, newest first. Each is its own stop in the Education section. To add one, append its logo to
  * src/assets/logos/, an entry to `orgs`, and an entry here; give its org a planet color in
  * ProfilePage.astro's BRAND.
  */
@@ -453,21 +449,5 @@ export const certifications: { name: T; org: OrgKey; date: YearMonth; note: T }[
     org: 'efset',
     date: '2023-11',
     note: { en: 'C2 Proficient, the highest level.', ar: 'مستوى C2 (متقن)، وهو أعلى مستوى.' },
-  },
-];
-
-/** The three quotable numbers in the hero. */
-export const highlights: { value: T; label: T }[] = [
-  {
-    value: { en: '1 of 20', ar: 'واحد من 20' },
-    label: { en: "fellows selected for Jordan's national AI initiative", ar: 'زميلًا اختيروا للمبادرة الوطنية للذكاء الاصطناعي' },
-  },
-  {
-    value: { en: '3 h → 15 min', ar: '3 ساعات ← 15 دقيقة' },
-    label: { en: 'duplicate-detection time cut at Altibbi', ar: 'تقليص زمن كشف المحتوى المكرر في الطبي' },
-  },
-  {
-    value: { en: '2nd in cohort', ar: 'الثاني على الدفعة' },
-    label: { en: 'B.Sc. Computer Science, 3.69 GPA', ar: 'بكالوريوس علم الحاسوب، معدل 3.69' },
   },
 ];

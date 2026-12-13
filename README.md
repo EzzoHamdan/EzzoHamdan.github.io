@@ -6,7 +6,8 @@
 > §4 change recipes → §5 failure messages → §6 sharp edges → §7 decisions.
 > **December 2026 redesign.** Both languages open on a [moonlit landscape](docs/moonrise.md).
 > Scroll through the galaxies to Amman. Choose **Reading view** for the shorter, continuous layout.
-> The waveform button starts a locally synthesized ambient chord. Sound is off on every page load.
+> The waveform button starts an original Web Audio score. Soft keys and sustained chords
+> accompany the flight, with an arpeggio that fades back out on arrival. Sound starts off.
 
 **What must not break:**
 
@@ -152,8 +153,8 @@ sky's brightness and the shooting-star rate. Clicking empty sky makes a wish.
 
 | Section | Shot (`renderer.ts::SHOTS`) | Caption |
 | --- | --- | --- |
-| `hero` | The illustration covers the dome. Clicking empty space sends a meteor across the scene | The local sky caption appears in About |
-| `about` | Tilted toward the south | Overhead or south: the nearest named star |
+| `hero` | The illustration covers the dome. Clicking empty space sends a meteor across the scene | None |
+| `about` | Tilted toward the south | None |
 | `experience` | The southern sky | "Looking south: …" |
 | `projects` | East, where new stars rise | The brightest planet in view, if any |
 | `education` | North, toward Polaris | "Looking north: Polaris" |
@@ -261,7 +262,7 @@ along the route in stops:
 | 0.175 | 0.357 (`born`) | The new universe grows out of the center to full size | Nothing |
 | 0.221 | 0.661 (`dust`) | The gas (`nebula.ts`): eleven sheets of nebula the camera flies through, each a cloud of filaments, knots and dark dust lanes that fills the view, with no opening along the line of flight. The first condense out of the blast's haze in its own gold and ember; after them rose, magenta, violet and blue weave through each other, six or seven sheets showing at once; newborn stars inside. It has the stage to itself: no galaxy shows and the stars are dimmed to a quarter behind it | Caption "Cosmic dawn, the first stars, 13.7 billion years ago" from 0.28, as the blast ends (the first stars lit some 100 to 200 million years after the Big Bang), until 0.69 |
 | 0.554 | 0.696 (`cosmos`) | As the gas thins, the galaxies appear, the Sombrero first, and the stars return to full | Nothing |
-| 0.696 | 0.964 (`title`) | The Sombrero ahead | "In short" gathers over about three quarters of a screen, as any title does, then settles |
+| 0.696 | 0.964 (`title`) | The Sombrero ahead | "About me" gathers over about three quarters of a screen, as any title does, then settles |
 
 ```text
 u  0 ─ 0.031 ── 0.157 ─ 0.175 ──── 0.279 ──── 0.554 ── 0.661 ── 0.696 ───── 0.964 ── 1
@@ -269,7 +270,7 @@ u  0 ─ 0.031 ── 0.157 ─ 0.175 ──── 0.279 ──── 0.554 ─�
         │ hero departs ┤   │ universe grows ─┤ (to 0.357)
                              │ gas: gold, ember, then rose, magenta, violet, blue woven ┤
                                               │ Sombrero appears ─┤
-                                                                   │ "In short" gathers ┤ settles
+                                                                   │ "About me" gathers ┤ settles
 ```
 
 ```mermaid
@@ -280,7 +281,7 @@ flowchart LR
   point --> blast[blast: flash, shell, sparks, afterglow]
   blast --> dust[gas: cosmic dawn, no galaxies]
   dust --> cosmos[Sombrero appears as the gas thins]
-  cosmos --> title([In short gathers, then settles])
+  cosmos --> title([About me gathers, then settles])
 ```
 
 Read it as: the blast plays between the hero leaving and the title gathering, so no text is ever
@@ -311,7 +312,7 @@ the hero departs faster than any other stop.
 > skips it (`intact`, by camera speed). The light is
 > drawn where the camera looks (`cx`, `cy`), so it lines up with the title that follows. Nothing
 > else is drawn in the void: no stars, no shooting stars, and clicks make no wishes there. The
-> tour has no local sky caption. Only the dome shows the sky over Amman in About.
+> local clock and weather appear at the Amman landing in both modes.
 
 **The scroll cue** (`#scroll-cue`) links to About. In the tour it fades as the camera
 leaves the landscape and returns at the top (`journey.ts::cue`).
@@ -321,10 +322,11 @@ see-through frame whose `[data-part]`s are fixed at points beside the route, giv
 `ProfilePage.astro` as `data-at="x,y,depth"` (x in viewport widths toward the stop's side, y in
 viewport heights, extra depth in focal lengths). The card goes on the stop's side; visuals go on
 the other side, farther away, so they move with real parallax: each organization's logo on a
-planet in its brand color (`BRAND`) ringed by a full orbit, the House of Wisdom diagram, the
-certificates, and four About facts grouped in a single column (the other facts are hidden in the
-journey but stay in the page). Roles show two highlights per group until "Show all highlights"
-(`.more`). The mouse leans the camera a little (`lean` message), so near parts shift more than
+planet in its brand color (`BRAND`) ringed by a full orbit, the House of Wisdom diagram,
+and the certificates. About uses one stop, with the same introduction, research interests,
+languages and time zone as the reading view. Roles show two highlights per group until
+"Show all highlights" (`.more`). A separate resize observer fits the expanding card without
+rebuilding the journey or changing star positions. The mouse leans the camera a little (`lean` message), so near parts shift more than
 far ones and the sky leans the same way. Cards lift a little on hover. Only visuals bob; text
 never moves on its own.
 
@@ -436,7 +438,7 @@ galaxy's look is defined in `scripts/paint-space.mjs` and its fallback in `galax
 ### 3c. Amman at its real time of day
 
 The last scene (`#contact`) shows Amman as it is right now (owner's request, 2026-11-07): night,
-dawn, day or dusk, from the Sun's real height there. Both modes do it. The About caption in the dome uses tonight’s sky during daylight.
+dawn, day or dusk, from the Sun's real height there. Both modes do it. The clock and forecast appear at the city.
 
 `astro.ts::daylight(ms)` turns the Sun's altitude into four weights that sum to 1, so the scene
 drifts from one look to the next over an hour or so, as the real light does, instead of switching
@@ -487,7 +489,7 @@ Read it as: one clock and one set of weights drive the sky, the city and the cap
 never disagree about the hour. Nothing picks a look from the clock's hour directly.
 
 **Preview any hour** with `?at=HH:MM` (Amman time, today), e.g.
-<http://localhost:4321/?at=21:00>. The whole page follows it, About caption included. The worker has
+<http://localhost:4321/?at=21:00>. The whole page follows it. The worker has
 no address of its own; the page passes it the clock's offset at init (`setClockOffset`).
 
 ### 3d. Amman's weather
@@ -645,13 +647,12 @@ if the spelling differs (it's "Shedar", not "Schedar").
   instead of by azimuth once striped the whole sky.
 - ⚠ **The contact shot follows the skyline live.** `Sky.astro::horizonNow` sends where the skyline's
   horizon line (`data-horizon` in its viewBox) is on screen with every scroll update, and the
-  contact shot is re-solved every frame to match. Two traps: the skyline uses
-  `preserveAspectRatio="xMidYMax slice"`, so map viewBox y with its real scale, never as a
-  fraction of the element's height; and an earlier version solved the horizon only for the very
-  bottom of the page, which left a visible band above the city everywhere else. If `.skyline` is
-  renamed, the shot falls back to 75% of the screen height.
-- **The skyline keeps its own proportions** (`aspect-ratio: 1440 / 420`, capped at 48vh) so wide
-  screens don't crop the tallest tower or the columns. Keep landmark tops below viewBox y ≈ 70.
+  contact shot follows it during the whole descent. Use the rendered height to project
+  the viewBox vertically. The skyline shows the full sky gradient even on ultrawide screens,
+  and extends beyond the sides on narrow screens. Cropping the top creates a visible seam.
+- **Traffic** in `AmmanRoad.astro` uses a shared dash offset per lane. Each set of dash lengths
+  and gaps totals 300 SVG units so the loop joins cleanly. Cars pause offscreen and stay
+  parked when the visitor requests reduced motion.
 - ⚠ **Ugly on purpose: the skyline is merged by color, layer by layer** (`Skyline.astro`, `layer`,
   `add`). Every shape of one fill in a layer goes into a single path, so hundreds of houses cost a
   few dozen elements; window grids are SVG patterns filled into one rectangle per house, and paths
@@ -659,10 +660,8 @@ if the spelling differs (it's "Shedar", not "Schedar").
   fill was first used, not shape by shape. So shapes that must overlap belong in separate layers
   (each row of houses is its own layer, back to front), and walls and hills go in a wall pass
   (`rect(…, true)`, `hill`) that paints before every detail; without it, a wall tone first used
-  after some windows painted over them and left blank houses. Drawing each house as its own group
-  made the inline SVG about 185 KB; this way it is about 200 KB (48 KB gzipped) with full detail,
-  the trees and the time of day (about 3,200 night lamps, 5 KB gzipped, and the four palettes,
-  4 KB).
+  after some windows painted over them and left blank houses. The skyline including the street, trees, night
+  lights and four palettes takes about 71 KB gzipped.
 - ⚠ **Open-Meteo's weather codes miss Amman's snow.** Its models smooth the terrain, so they
   reported the January 2022 snowstorm (22–30 cm in the city) as "rain at +1 °C". Snow is decided by
   temperature instead (`SNOW_AT`: precipitation at ≤ 5 °C by day, ≤ 4 °C at night, the owner's
@@ -767,8 +766,8 @@ if the spelling differs (it's "Shedar", not "Schedar").
   images, so `npm run check` (which checks text) does not flag them; the owner wanted the logos.
 - **The IIAB mark sits in a wide band inside a square image,** so its moon gets `.moon.wide`
   (larger) by role id in `ProfilePage.astro`. A new logo with lots of padding needs the same.
-- **Hidden highlights are still in the page.** `.extra` bullets are only hidden by CSS in the
-  journey, so search engines, `llms-full.txt` readers and the dome see every one.
+- **Hidden highlights are still in the page.** CSS collapses `.extra` lists after the button
+  handler loads. Without JavaScript the entire list stays visible.
 - **The project pairs** (`.project-pair`) exist only for the journey, where each pair is one
   stop; elsewhere they are `display: contents`, so the projects grid is unchanged.
 
@@ -793,7 +792,7 @@ if the spelling differs (it's "Shedar", not "Schedar").
   read at about 2:1 on the pale planet and about 6:1 on the dark one (`.moon.deep`). It sits by
   the degree card, which it belongs to, not by the certifications.
 - **The page speaks in the first person; the metadata in the third** (2026-11-07, owner's
-  request: "as if it's me"). The hero uses `person.tagline` and About includes the longer `person.intro`. `person.summary` stays "Ezzaldeen Hamdan is…" on purpose, because it is the
+  request: "as if it's me"). The hero uses `person.tagline` and About uses `person.about`. `person.summary` stays "Ezzaldeen Hamdan is…" on purpose, because it is the
   sentence search engines and AI assistants quote (JSON-LD `description`, `llms.txt`), and a
   first-person "I" means nothing out of context. Change a fact in both.
 - **The Arabic name is written joined: عزالدين حمدان** (2026-11-07, owner's choice), not the more

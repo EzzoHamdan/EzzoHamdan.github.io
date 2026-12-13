@@ -5,8 +5,8 @@
 <script>
   import type { SkyEvent, SkyMessage } from '../scripts/sky/renderer';
   import type { JourneyMessage } from '../scripts/sky/journey';
-  import { planetNames, showers, starNames } from '../data/sky-names';
-  import { PLANETS, clockOffset, night } from '../scripts/sky/astro';
+  import { planetNames, starNames } from '../data/sky-names';
+  import { PLANETS, clockOffset } from '../scripts/sky/astro';
   import { ammanNow, startJourney, startCompactJourney } from '../scripts/journey';
   import { latestWeather, onWeather, weatherLine } from '../scripts/weather';
 
@@ -69,30 +69,6 @@
     starLabel.hidden = false;
   }
 
-  // "The sky over Amman right now, 20:47" in About, kept current while the page is open
-  function writeCaption() {
-    const caption = document.getElementById('sky-caption');
-    if (!caption) return;
-    const { mode, time, shower } = night();
-    const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit' }).format(time);
-    const lines =
-      lang === 'ar'
-        ? [mode === 'now' ? `سماء عمّان الآن، ${clock}` : `سماء عمّان الليلة، ${clock}`]
-        : [mode === 'now' ? `The sky over Amman right now, ${clock}` : `Tonight’s sky over Amman, ${clock}`];
-    const s = showers[shower];
-    if (s) lines.push(lang === 'ar' ? `ذروة زخّة ${s.ar} الليلة` : `The ${s.en} meteor shower peaks tonight`);
-    if (!motion.matches) {
-      const touch = !matchMedia('(hover: hover)').matches;
-      lines.push(
-        lang === 'ar'
-          ? touch ? 'المس السماء لتتمنّى أمنية' : 'انقر على السماء لتتمنّى أمنية'
-          : touch ? 'Tap the sky to make a wish' : 'Click the sky to make a wish',
-      );
-    }
-    caption.replaceChildren(...lines.map((text) => Object.assign(document.createElement('span'), { textContent: text })));
-    caption.hidden = false;
-  }
-
   type Message = SkyMessage | JourneyMessage;
   async function connect(): Promise<(msg: Message) => void> {
     const init = { ...size(), lang, reducedMotion: motion.matches, calm, mode: journey ? 'journey' : 'dome', clockOffset: clockOffset() } as const;
@@ -117,11 +93,6 @@
 
   async function start() {
     const post = await connect();
-    if (!journey) {
-      writeCaption();
-      setInterval(writeCaption, 30_000);
-    }
-
     let last = size();
     let resizeTimer: ReturnType<typeof setTimeout>;
     addEventListener('resize', () => {
@@ -177,23 +148,22 @@
     const skyline = document.querySelector<SVGSVGElement>('.skyline');
     const horizonNow = () => {
       if (!skyline) return NaN;
-      // The skyline is scaled to cover and anchored at its bottom (xMidYMax slice), so map its
-      // viewBox horizon line to the screen with the actual scale, not a fraction of its height
       const r = skyline.getBoundingClientRect();
       const box = skyline.viewBox.baseVal;
-      const scale = Math.max(r.width / box.width, r.height / box.height);
+      const scale = r.height / box.height;
       return r.bottom - (box.height - Number(skyline.dataset.horizon)) * scale;
     };
     // Where the contact text ends on screen now, which clouds keep below (sky/weather.ts)
     const contactWords = document.querySelector('#contact .contact');
     const textNow = () => contactWords?.getBoundingClientRect().bottom ?? NaN;
+    const about = document.getElementById('about');
     const onScroll = () => {
       ticking = false;
       const max = document.documentElement.scrollHeight - innerHeight;
       const progress = max > 0 ? Math.min(1, scrollY / max) : 0;
       post({ type: 'scroll', progress, horizonY: horizonNow(), textY: textNow() });
-      // Hold back direction labels until the landscape is out of view.
-      viewCaption.hidden = calm || scrollY < innerHeight || !viewCaption.textContent;
+      // Leave the introduction free of sky captions.
+      viewCaption.hidden = calm || scrollY < innerHeight || (about?.getBoundingClientRect().bottom ?? 0) > 0 || !viewCaption.textContent;
     };
     addEventListener(
       'scroll',

@@ -66,6 +66,7 @@ interface Part {
   /** Turn toward the route, in degrees: cards like signs facing the road, visuals barely. */
   turn: number;
   fit: number;
+  raise: number;
   last: string;
 }
 
@@ -296,37 +297,27 @@ export function startJourney() {
   const read = tools.querySelector<HTMLAnchorElement>('a')!;
   const skyline = document.querySelector<SVGSVGElement>('.skyline');
 
-  // Give the introduction its own stop while keeping a single copy in
-  // the reading layout and in the static HTML.
-  const stats = main.querySelector<HTMLElement>('.stats')!;
-  const intro = main.querySelector<HTMLElement>('.intro')!;
-  const overview = document.createElement('div');
-  overview.dataset.stop = 'panel';
-  overview.className = 'overview';
-  stats.before(overview);
-  stats.dataset.part = 'visual';
-  stats.dataset.at = '-0.24,0,0.08';
-  intro.dataset.part = 'card';
-  overview.append(intro, stats);
-
   let content = 0;
   const stops: Stop[] = [...main.querySelectorAll<HTMLElement>('[data-stop]')].map((el) => {
     const kind = el.dataset.stop as Kind;
+    const section = el.closest('section')!;
     let side = 0;
     let lift = 0;
     if (kind === 'hero') side = -1;
     if (kind === 'panel') {
-      side = content % 2 ? 1 : -1;
-      lift = [0, 0.7, -0.7][content % 3];
-      content++;
+      // Start each section opposite its galaxy, then alternate the cards.
+      const index = [...section.querySelectorAll('[data-stop="panel"]')].indexOf(el);
+      const firstSide = section.id === 'experience' || section.id === 'education' ? 1 : -1;
+      side = index % 2 ? -firstSide : firstSide;
+      lift = [0, 0.7, -0.7][content++ % 3];
     }
     if (kind === 'title') spell(el, lang);
     const parts: Part[] = [...el.querySelectorAll<HTMLElement>('[data-part]')].map((p) => {
       const card = p.dataset.part === 'card';
       const [x, y, dz] = (p.dataset.at ?? (card ? '0.2,0,0' : '-0.26,0,0.35')).split(',').map(Number);
-      return { el: p, card, x, y, dz, turn: card ? 8 : 4, fit: 1, last: '' };
+      return { el: p, card, x, y, dz, turn: card ? 8 : 4, fit: 1, raise: 0, last: '' };
     });
-    return { el, kind, section: el.closest('section')?.id ?? '', weight: WEIGHT[kind], side, lift, y: 0, fit: 1, last: '', parts };
+    return { el, kind, section: section.id, weight: WEIGHT[kind], side, lift, y: 0, fit: 1, last: '', parts };
   });
   const lastStop = stops.length - 1;
 
@@ -334,6 +325,14 @@ export function startJourney() {
   /** Scroll positions of the homecoming's stages, after the last stop. */
   let homeY: number[] = [];
   let sink: ((msg: JourneyMessage) => void) | null = null;
+
+  // As the card grows, leave more space below it for the flight controls.
+  function fitPart(part: Part) {
+    const available = 2 * (vh - cy) - 100;
+    const height = part.el.offsetHeight;
+    part.fit = Math.max(1, height / available);
+    part.raise = part.card ? 28 * smooth(available - 90, available, height) : 0;
+  }
 
   function layout() {
     vw = innerWidth;
@@ -350,7 +349,7 @@ export function startJourney() {
       s.fit = s.kind === 'hero' ? 1 : Math.max(1, s.el.offsetHeight / (vh - header - 48), s.el.offsetWidth / (vw - 48));
       s.last = '';
       for (const p of s.parts) {
-        p.fit = Math.max(1, p.el.offsetHeight / (vh - header - 90));
+        fitPart(p);
         p.last = '';
       }
     });
@@ -383,7 +382,7 @@ export function startJourney() {
       const c = contact.getBoundingClientRect();
       const r = skyline.getBoundingClientRect();
       const box = skyline.viewBox.baseVal;
-      const scale = Math.max(r.width / box.width, r.height / box.height);
+      const scale = r.height / box.height;
       horizonFromContact = r.bottom - c.top - (box.height - Number(skyline.dataset.horizon)) * scale;
       // And where the contact text ends, which clouds keep below (sky/weather.ts)
       const words = contact.querySelector('.contact')?.getBoundingClientRect();
@@ -455,11 +454,14 @@ export function startJourney() {
       let transform = 'none';
       let reveal = 0;
       if (shown && D > 0.3 * F && D < 6 * F) {
-        const x = s.side * p.x * vw - camX;
-        const y = p.y * vh - camY;
+        const x = s.side * p.x * vw * (p.card ? p.fit : 1) - camX;
+        const y = p.y * vh - camY - p.raise * p.fit;
         const approach = smooth(.05, .75, Math.abs(i - zP / (STRIDE * F)));
         const turn = -Math.sign(s.side * p.x) * p.turn * (.16 + 1.6 * approach);
-        transform = `perspective(${F}px) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${(F - D).toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)`;
+        // Project the center explicitly. WebKit can paint a translated 3D
+        // layer at full size even when its measured bounds are correct.
+        const scale = F / D;
+        transform = `translate(${(scale * x).toFixed(1)}px,${(scale * y).toFixed(1)}px) scale(${scale.toFixed(5)}) perspective(${D.toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)`;
         // Fades in from far ahead, out as it passes close by
         opacity = smooth(5.2 * F, 3.2 * F, D) * (1 - smooth(0.8 * F, 0.42 * F, D)) * (1 - 0.6 * warp);
         reveal = smooth(4.8 * F, 1.7 * F, D);
@@ -976,9 +978,15 @@ export function startJourney() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(layout, 150);
   });
+  // A disclosure resizes its own plane, never the route or its star field.
+  const parts = new Map(stops.flatMap((s) => s.parts.map((part) => [part.el, part] as const)));
+  const fitParts = new ResizeObserver((entries) => {
+    for (const { target } of entries) fitPart(parts.get(target as HTMLElement)!);
+    if (!running && !flight) render(eased, 0);
+  });
   stops.forEach((s) => {
     observer.observe(s.el);
-    for (const part of s.parts) observer.observe(part.el);
+    for (const part of s.parts) fitParts.observe(part.el);
   });
   // Rebuild for native scrolling when the layout or motion preference changes.
   matchMedia(JOURNEY_QUERY).addEventListener('change', () => location.reload());
@@ -1077,7 +1085,11 @@ export function startCompactJourney() {
   const legs = sections.map((section, i) => ({ id: section.id, first: i * 3 + 1, last: i * 3 + 3 }));
   const lastStop = legs[legs.length - 1].last;
   let post: (m: JourneyMessage) => void;
-  let route: number[], start: number, finish: number, focal: number;
+  // Additional highlights lengthen the article, without advancing the flight.
+  const extras = [...document.querySelectorAll<HTMLElement>('.extra')];
+  let gaps: { top: number; height: number }[] = [];
+  const flightY = (y: number) => y - gaps.reduce((n, g) => n + clamp(y - g.top, 0, g.height), 0);
+  let route: number[], start: number, finish: number, focal: number, cy: number;
   let u = 0,
     frame = 0,
     last = 0,
@@ -1105,18 +1117,18 @@ export function startCompactJourney() {
   function draw(time: number) {
     frame = 0;
     const y = Math.max(0, scrollY);
-    const goal = routeAt(y);
+    const goal = routeAt(flightY(y));
     const dt = clamp((time - last) / 1000, 0.001, 0.06);
     last = time;
     u = previousZ === 0 && y > route[0] ? goal : u + (goal - u) * (1 - Math.exp(-dt / 0.09));
     if (Math.abs(goal - u) < 0.0005) u = goal;
     const z = focal * STRIDE * (Math.min(u, lastStop + 1) + 0.15 * Math.max(0, u - lastStop - 1));
-    const end = clamp((y - finish) / innerHeight);
+    const end = clamp((flightY(y) - finish) / innerHeight);
     const r = skyline.getBoundingClientRect();
     const box = skyline.viewBox.baseVal;
     const horizonY =
       r.bottom -
-      (box.height - Number(skyline.dataset.horizon)) * Math.max(r.width / box.width, r.height / box.height);
+      (box.height - Number(skyline.dataset.horizon)) * (r.height / box.height);
     const textY = words.getBoundingClientRect().bottom;
     hero.style.setProperty('--opening', String(1 - smooth(0.01, 0.19, u)));
     city.style.setProperty('--descent', (1 - end).toFixed(3));
@@ -1132,11 +1144,19 @@ export function startCompactJourney() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
   function layout() {
-    focal = Math.max(0.72 * innerWidth, 0.64 * innerHeight);
-    route = sections.map((s) => s.offsetTop - innerHeight * 0.68);
-    start = document.querySelector<HTMLElement>('.home-space')!.offsetTop - 0.25 * innerHeight;
-    finish = city.offsetTop - innerHeight;
-    post({ type: 'route', focal, stride: STRIDE * focal, cy: innerHeight * 0.5, legs });
+    const nextFocal = Math.max(0.72 * innerWidth, 0.64 * innerHeight);
+    if (focal !== nextFocal || cy !== innerHeight / 2) {
+      focal = nextFocal;
+      cy = innerHeight / 2;
+      post({ type: 'route', focal, stride: STRIDE * focal, cy, legs });
+    }
+    gaps = extras.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top + scrollY, height: rect.height };
+    });
+    route = sections.map((s) => flightY(s.offsetTop) - innerHeight * 0.68);
+    start = flightY(document.querySelector<HTMLElement>('.home-space')!.offsetTop) - 0.25 * innerHeight;
+    finish = flightY(city.offsetTop) - innerHeight;
     wake();
   }
   return {

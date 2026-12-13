@@ -1,0 +1,58 @@
+---
+// All vehicles in a lane share one animated dash offset. The same spacing
+// draws their bodies, roofs and pairs of lamps, even on the bends.
+const lanes = [
+  [23, 38, 16, 64, 19, 25, 33, 54, 28],
+  [61, 22, 31, 49, 27, 18, 55, 37],
+];
+const road = (x: number) => Math.round(10 * (290 + 10 * Math.cos(x / 85) + 5 * Math.sin(x / 50))) / 10;
+const path = Array.from({ length: 112 }, (_, i) => {
+  const x = 560 + i * 8;
+  return `${x} ${road(x)}`;
+}).join('L');
+const lamps = Array.from({ length: 20 }, (_, i) => 595 + i * 44);
+---
+<g fill="none">
+  <defs>
+    <path id="boulevard" d={`M${path}`} />
+    <radialGradient id="lantern">
+      <stop stop-color="#fff5cc" />
+      <stop offset=".22" stop-color="#ffb452" stop-opacity=".65" />
+      <stop offset="1" stop-color="#ff8729" stop-opacity="0" />
+    </radialGradient>
+    <g id="streetlamp">
+      <path d="M0 0v-13q0 -4 5 -4" stroke="#383247" stroke-width=".9" />
+      <path d="M3 -17h4" stroke="#fff1c4" stroke-width="1.4" />
+      <circle cx="5" cy="-17" r="9" fill="url(#lantern)" style="opacity:var(--lights,0)" />
+    </g>
+  </defs>
+  {lamps.map(x => (
+    <g transform={`translate(${x} ${road(x)})`}>
+      <path d="M-16 6h32L5 18v52H-5V18Z" fill="#665665" />
+      <path d="M-15 9H4L1 18v52h-6V18Z" fill="#c69d86" style="opacity:calc(1 - .72 * var(--lamps,0))" />
+    </g>
+  ))}
+  <use href="#boulevard" stroke="#262035" stroke-width="19" y="3" />
+  <use href="#boulevard" stroke="#b49a88" stroke-width="15" />
+  <use href="#boulevard" stroke="#424055" stroke-width="12" />
+  <use href="#boulevard" stroke="#ffc77b" stroke-dasharray="6 5" stroke-opacity=".68" />
+  {lamps.map((x) => <use href="#streetlamp" x={x} y={road(x)-6} />)}
+  {lanes.map((spacing, i) => {
+    const dashes = (w: number) => spacing.map(p => `${w} ${p-w}`).join(' ');
+    return (
+      <g class="traffic" transform={`translate(0 ${i ? 3 : -3})`} stroke-linecap="round">
+        <use href="#boulevard" stroke="#141829" stroke-width="3.6" stroke-dasharray={dashes(7)} y="1" />
+        <use href="#boulevard" stroke={i ? '#d7ccbf' : '#7392ac'} stroke-width="2.8" stroke-dasharray={dashes(7)} />
+        <use href="#boulevard" stroke="#283b52" stroke-width="2.6" stroke-dasharray={dashes(3)} x="2" y="-1.5" />
+        <g style="opacity:calc(.45 + var(--lamps,0))">
+          <use href="#boulevard" stroke="#ff3933" stroke-width="4.5" stroke-opacity=".35" stroke-dasharray={dashes(2)} x={i ? -2 : 7} />
+          <use href="#boulevard" stroke="#ff6651" stroke-width="1.8" stroke-dasharray={dashes(1)} x={i ? 0 : 6} />
+          <use href="#boulevard" stroke="#ffdd92" stroke-width="4" stroke-opacity=".3" stroke-dasharray={dashes(4)} x={i ? 7 : -4} />
+          <use href="#boulevard" stroke="#fff6ca" stroke-width="2" stroke-dasharray={dashes(1)} x={i ? 6 : 0} />
+        </g>
+      </g>
+    );
+  })}
+  <use href="#boulevard" y="7" stroke="#c4a289" stroke-width="2" />
+  <use href="#boulevard" y="10" stroke="#ffbf71" stroke-dasharray="3 23" stroke-width="1.5" style="opacity:var(--lamps,0)" />
+</g>
