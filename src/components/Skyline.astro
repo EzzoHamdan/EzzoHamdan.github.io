@@ -1102,13 +1102,14 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
           )}
           {index === citadelLayer && (
             <g transform="translate(307 105)">
-              <path d="M0 119V-3" stroke="#cec3b5" stroke-width="1.6" />
-              <circle r="2" cy="-3" fill="#ffc674" />
               <path d="M0 0Q10 -4 21 0T41 0V21Q31 25 21 21T0 21Z" fill="#fff7e4" />
               <path d="M0 0Q10 -4 21 0T41 0V7Q31 11 21 7T0 7Z" fill="#121325" />
               <path d="M0 14Q10 10 21 14T41 14V21Q31 25 21 21T0 21Z" fill="#008452" />
               <path d="M0 0L21 9 0 21Z" fill="#dc243d" />
               <path d="M7 6l.9 2 2.2-.8-1 2 1.8 1.5-2.3.1.1 2.2L7 11.5 5.3 13l.1-2.2-2.3-.1L5 9.2l-1-2 2.2.8Z" fill="white" />
+              {/* The pole and its finial after the flag, so the flag hangs behind the pole */}
+              <path d="M0 119V-3" stroke="#cec3b5" stroke-width="1.6" />
+              <circle r="2" cy="-3" fill="#ffc674" />
             </g>
           )}
           {index === 0 && (
