@@ -5,7 +5,7 @@
 > **How to read it:** cheat sheet → §1 build and deploy flow → §2 code map → §3 how the sky works →
 > §4 change recipes → §5 failure messages → §6 sharp edges → §7 decisions.
 > **December 2026 redesign.** Both languages open on a [moonlit landscape](docs/moonrise.md).
-> Scroll to browse the portfolio or use **Galaxy tour** on a large screen to fly through it.
+> Scroll through the galaxies to Amman. Choose **Reading view** for the shorter, continuous layout.
 > The waveform button starts a locally synthesized ambient chord. Sound is off on every page load.
 
 **What must not break:**
@@ -25,17 +25,19 @@
 | Production build to `dist/` | `npm run build` |
 | Check the build (links, JSON-LD, hreflang, language rule, drafts) | `npm run check` |
 | Preview the production build | `npm run preview`, then stop it with `npx astro preview stop` |
-| Launch the optional tour | <http://localhost:4321/?tour=start> or <http://localhost:4321/ar/?tour=start> |
+| Switch to Reading view | <http://localhost:4321/?read> or <http://localhost:4321/ar/?read> |
 | See Amman at another hour (§3c) | Add `?at=HH:MM` (Amman time), e.g. <http://localhost:4321/?at=21:00> |
 | See Amman in any weather (§3d) | Add `?weather=` (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `storm`, `snow`, `dust`, optionally `,windy`), e.g. <http://localhost:4321/?weather=snow&at=21:00> |
 
 **Limits:**
 
 - **JavaScript.** The first load handles navigation, sound and sky controls. The sky worker, including the 5,044-star catalog (every naked-eye star, to
-  magnitude 6), the planet ephemeris, the land map and both renderers, is about 58 KB gzipped and
+  magnitude 6), the planet ephemeris, the land map and both renderers, is about 67 KB gzipped and
   loads after the page has painted. Everything else is HTML and CSS.
-- **The galaxy journey** needs a window at least 900 × 560 px with motion allowed
-  (`journey.ts::JOURNEY_QUERY`); the dome is the default on every device.
+- **The galaxy journey** uses perspective panels at 900 × 560 px and above. Smaller screens
+  keep native text scrolling with the same sky behind it. Reduced motion selects the dome.
+- **Galaxy art** lives in `public/space/` (about 1.3 MB total). Regenerate it with
+  `node scripts/paint-space.mjs` after changing the artwork. The build uses the checked-in files.
 - **The Earth's photographs** (`src/assets/earth/`, about 350 KB) are fetched only in the galaxy
   journey, once the reader is past the first title; until then, and if they fail, the globe is
   the drawn map.
@@ -122,14 +124,14 @@ The sky has two modes, chosen once per page load:
 
 | Mode | Where | Section |
 | --- | --- | --- |
-| **The galaxy journey:** scrolling flies forward through space, past real galaxies, with the content on planes along the route | Profile pages with `?tour` or `?tour=start` on windows at least 900 × 560 px with motion allowed | §3b |
-| **The dome:** the real sky over Amman, turning with scroll | Default on all pages, always used for small screens and reduced motion | §3a |
+| **Galaxy journey** from the moonrise to Amman | Profile pages with motion enabled | §3b |
+| **Dome** with the real sky over Amman | Reading view (`?read`), reduced motion and other pages | §3a |
 
-The inline script in `Base.astro` sets `html.journey` before first paint when the profile page
-qualifies and a tour was requested. `Sky.astro` reads that class and tells the worker which renderer to build.
-The launch link uses `?tour=start` to fly from the beginning to the first About panel. It replaces
-the query with `?tour` so reloading resumes the tour. Section links aim for the first content panel.
-**Exit tour** returns to the standard page in the current language.
+Before first paint, `Base.astro` chooses `html.journey` for the desktop flight or `html.compact`
+for the mobile flight. `Sky.astro` connects either scroll controller to the same renderer.
+Desktop section links land on the first content panel. The arrows and Page Up or Page Down
+step through the panels, the Milky Way, the solar system, Earth and finally Amman.
+The book control returns to the current section in Reading view. On phones the menu switches views.
 
 ### 3a. The dome
 
@@ -208,10 +210,10 @@ are in `meteors.ts::spawn`, and the shared direction is `DX`/`DY`.
 
 ### 3b. The galaxy journey
 
-Scrolling flies a camera straight ahead through space. It only ever moves forward: no pans, no
-rolls, no zoom. That is the point of this mode. In the dome, a fast scroll swung the camera between
-five directions and zoom levels, which read as disorganized; here a fast scroll is just faster
-flight.
+The camera travels forward through successive galaxies, with a small side-to-side drift.
+The sky carries on moving as the text settles. Desktop uses the route below. On small screens
+`startCompactJourney` tracks the section positions in the normal document, with extra scroll
+space for the launch and the descent.
 
 Every `[data-stop]` element in `Hero.astro` and `ProfilePage.astro` is a **stop**: the hero, each section title
 (`data-stop="title"`) and each block of content (`data-stop="panel"`). Stops are fixed to the
@@ -223,14 +225,14 @@ this rule for the beginning; see below):
 | Phase | Plane | Camera |
 | --- | --- | --- |
 | **Arrive** (from 4 focal lengths away) | A content stop's parts are fixed in space beside the route (below); perspective alone grows them and carries them outward to their sides, and cards "render" in from top to bottom. Titles come straight down the middle and assemble from points of starlight. | Glides forward one `STRIDE` |
-| **At the stop** | Flat and crisp: the card on the stop's side, turned 10° toward the route, the visuals on the other side. Nothing else is visible. Titles are flat and centered. Within `SETTLED` (5% of the way in or out) it counts as settled: clickable, no mask, letters at rest | Slows to half its average speed (`EVEN`), the text to a quarter (`TEXT_EVEN`); neither ever stops |
+| **At the stop** | Flat and crisp: the card on the stop's side, tilted slightly toward the route, the visuals on the other side. Nothing else is visible. Titles are flat and centered. Within `SETTLED` (8.5% of the way in or out) it counts as settled: clickable, no mask, letters at rest | Slows to half its average speed (`EVEN`), with a longer reading interval for the text (`panelZ`) |
 | **Depart** | The parts pass out of view on their sides, nearest first, as the camera goes on. Titles rise overhead; the landscape grows and fades away, over a longer first leg (`WEIGHT.hero`) | Moves on |
 
 The galaxies come **farthest first**, so the whole flight is a return to Earth (owner's request):
 
 | Section | Passes (`sky/journey.ts::DESTINATIONS`) | From Earth (`journey.ts::DISTANCE`) | Space tinted |
 | --- | --- | --- | --- |
-| `hero` | The void before the beginning: pitch black. Leaving it, the beginning (below): a first light swells, the Big Bang, and a new universe grows out of it | "13.8 billion years ago" | Black, then the blast's embers |
+| `hero` | The moonrise fades into the first light, the Big Bang and cosmic dawn | "13.8 billion years ago" | Black, then the blast's embers |
 | `about` | The Sombrero, its dust lane edge-on | 31 million light-years | Amber |
 | `experience` | The Whirlpool and its companion NGC 5195 | 28 million | Magenta |
 | `projects` | The Triangulum galaxy | 2.7 million | Teal |
@@ -238,8 +240,9 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 | *(after the last stop)* | The homecoming, below | 100,000 light-years, 4 light-hours, 22,000 km | Space, then Amman's sky |
 | `contact` | Amman at its real time of day (§3c): shooting stars while its sky is dark, some falling behind the skyline, as in the dome | (home) | Night, dawn, day or dusk |
 
-Each galaxy is far behind its section's title, grows as the section is read, and is passed close
-by on the way to the next title. The caption at the bottom names it and gives the distance from
+Each galaxy grows as the section is read. The renderer loads the spiral arms and dust lanes
+from local WebP files as the camera approaches. `galaxies.ts` draws a fallback if loading fails.
+Nearby stars have their own projected depth, and two layers of mist drift past the lens. The caption at the bottom names it and gives the distance from
 Earth, which counts down on a log scale between places (`journey.ts::distanceAt`, units from
 millions of light-years down to km in `formatDistance`), slowest at each stop.
 
@@ -342,16 +345,19 @@ closing in on the next destination at the center of the screen:
 | landing | The globe grows a little and fades into Amman's sky as the contact section and the skyline scroll in |
 
 The Solar System is turned so the Sun lies on the same side of Earth as the daylight on the globe.
+`solar.ts` draws the planets with exaggerated sizes, the asteroid belt, rings, the corona and
+labels in the page language. The clouds on Earth are procedural. Amman has a separate weather
+layer. Its hills, illuminated towers and houses rise at different rates as the camera lands.
 
 ```text
 scroll ─► journey.ts: routeAt(scrollY) = position in stops (u)
-            │  eased (LAG 0.14 s)
+            │  eased (LAG 0.115 s)
             ├─► place(stop, arrive, depart): CSS perspective(F) transform, opacity, --r, --a
             │       (F = 0.72 × viewport width, the same focal length the stars use)
             └─► "camera" message per frame: z = STRIDE·F·along(u), speed, u, landing, skyline y
                      ▼
 worker: sky/journey.ts ─► background (night → space → Amman now) · tint per section
-                       ─► galaxies (sprites painted once, galaxies.ts) · star field (real + generated,
+                       ─► galaxies (local maps and projected stars) · star field (real + generated,
                           recycled) · warp streaks only when fast · shooting stars (hero, Amman
                           while its sky is dark)
 ```
@@ -374,16 +380,10 @@ flowchart LR
 Read it as: one eased number drives both the text planes and the stars, through one focal
 length, so text and space move as one. Nothing on the canvas depends on where the text is.
 
-> **Guaranteed:** every bit of scrolling moves the scene (owner's request, 2026-11-13): the
-> camera never goes below half its average speed (`EVEN`) and the text below a quarter
-> (`TEXT_EVEN`), so no stop is a dead zone to scroll through. When the reader stops scrolling,
-> everything stops with them (eased, `LAG`), and near a stop no other stop is visible. Cards are
-> turned 10° toward the route and have no mask once settled (`SETTLED`); a part too tall for the
-> screen is pushed back until it fits. Warp streaks fade in only above 6 focal lengths of travel
-> a second (the `warp` line), so an unhurried scroll barely streaks and nothing streaks while the
-> reader reads.
-> **Prohibited:** camera pans, rolls or zooms between sections (the reason this mode exists), and
-> anything that accumulates behind text (§7).
+The text stays still when scrolling stops, with a small response to the pointer.
+Cards can be clicked while settled and scale to fit the viewport. The renderer
+stretches stars into trails as the camera gains speed.
+
 > **Focus and links:** a link (the header, the name) or keyboard focus aimed at a stop more than
 > one away makes a single **jump** (`journey.ts::flyTo`): the plane being read leaves, the camera
 > crosses the distance in one smooth move (`glide`, 1.1 to 2.4 s) with every plane in between
@@ -397,7 +397,7 @@ length, so text and space move as one. Nothing on the canvas depends on where th
 > 2.1 s per stop through the gas after it (`DUST_MS`: at the blast's pace it dragged while
 > everything else flew, owner's report, 2026-11-13), 0.9 s per homecoming stage, 0.9 s for the
 > landing, and open space crossed fast. A jump between the hero and "Where I've worked" takes
-> about 3.4 s either way. Between them `paceAt` changes speed as under a steady push, its speed
+> at most 3.1 s either way. Between them `paceAt` changes speed as under a steady push, its speed
 > squared blending evenly with distance; a straight blend of the pace held the camera still after
 > the Big Bang and then lurched it forward. From the end of the gas it speeds up to open space
 > (`BLAST_OUT`). The flight then cruises at an even speed with soft ends (`cruise`) rather than
@@ -409,7 +409,7 @@ length, so text and space move as one. Nothing on the canvas depends on where th
 ```text
 open-space jump:  y ─── glide(t) ───────────────────────────────► y1      (1.1–2.4 s)
 paced jump:       time shares ∝ paceAt(u):  [Big Bang ▓▓▓▓▓][open ░][home ▓▓▓][land ▓]
-                  cruise(t): soft start ─ even speed ─ soft stop          (up to 7 s)
+                  cruise(t): soft start ─ even speed ─ soft stop          (up to 3.1 s)
 ```
 
 Read it as: a paced jump spends its time where there is something to watch, and never speeds up
@@ -429,7 +429,7 @@ zoom is `homeLevel`, `ZOOM` and `ECLIPTIC_TILT` in `sky/journey.ts`; the globe's
 top of `sky/earth.ts`. In `src/scripts/sky/journey.ts`:
 `DESTINATIONS` (galaxy, side, tint), the galaxy offsets in `placeGalaxies`, warp is `EXPOSURE`,
 `MAX_STREAK` and the `warp` line, and the sky colors are `NIGHT`, `SPACE`, `PREDAWN`, `DAWN`. Each
-galaxy's look is its branch in `galaxies.ts::paintGalaxy`.
+galaxy's look is defined in `scripts/paint-space.mjs` and its fallback in `galaxies.ts::paintGalaxy`.
 
 ### 3c. Amman at its real time of day
 

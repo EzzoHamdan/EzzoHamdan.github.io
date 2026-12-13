@@ -72,6 +72,12 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
 
   <main id="main">
     <Hero lang={lang} />
+    <div class="launch-space" aria-hidden="true"></div>
+    <div class="flight-tools" hidden>
+      <button class="step-back" type="button" title={s.prev} aria-label={s.prev}><Icon name="up" /></button>
+      <button class="step-forward" type="button" title={s.next} aria-label={s.next}><Icon name="down" /></button>
+      <a href="?read" title={s.exit} aria-label={s.exit}><Icon name="book" /></a>
+    </div>
 
     <section id="about" aria-labelledby="about-title">
       <div class="container">
@@ -260,6 +266,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
       </div>
     </section>
 
+    <div class="home-space" aria-hidden="true"></div>
     <section id="contact" class="amman-now" aria-labelledby="contact-title">
       <div class="container contact">
         <h2 id="contact-title">{s.contact.title}</h2>

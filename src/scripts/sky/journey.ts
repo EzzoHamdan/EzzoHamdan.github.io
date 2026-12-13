@@ -26,6 +26,7 @@
  */
 import { daylight, LOOKS, now as clockNow, night, siderealTime, solarSystem, type Daylight, type Look } from './astro';
 import { camera as skyCamera, starColor, starMag, stars } from './catalog';
+import { asteroidBelt, drawPlanet, drawSun, labels, type Planet } from './solar';
 import { createGlobe, loadEarthPhotos } from './earth';
 import { createNebula } from './nebula';
 import EARTH_DAY from '../../assets/earth/day.jpg?url';
@@ -40,6 +41,7 @@ export type JourneyMessage =
       type: 'init';
       canvas?: OffscreenCanvas;
       mode: 'journey';
+      lang: 'en' | 'ar';
       width: number;
       height: number;
       dpr: number;
@@ -75,12 +77,12 @@ const STAR_COLORS = ['#b4c6ff', '#f2f4ff', '#fff3df', '#ffd3a3'];
 /** The star field's depth range, in focal lengths. */
 const NEAR = 0.2;
 const FAR = 30;
-const GENERATED = 2600;
+const GENERATED = 3800;
 /** Faintest apparent magnitude drawn. */
 const LIMIT = 6.6;
 /** Exposure for warp streaks, in seconds of travel, and their longest length in pixels. */
-const EXPOSURE = 0.03;
-const MAX_STREAK = 60;
+const EXPOSURE = 0.055;
+const MAX_STREAK = 135;
 
 /** Each section's destination, the side of the route it lies on and the color of its space. */
 // Farthest first, so the journey is a return home (distances in journey.ts::DISTANCE)
@@ -93,18 +95,7 @@ const DESTINATIONS: Record<string, { kind: GalaxyKind; side: number; tint: numbe
 /** How much each stage of the homecoming zooms in on the next. */
 const ZOOM = 14;
 /** The Solar System seen from a little above the plane of the planets. */
-const ECLIPTIC_TILT = 0.42;
-const ORBITER_LOOK: Record<string, { color: string; r: number }> = {
-  mercury: { color: '#c9c2b8', r: 1.8 },
-  venus: { color: '#f3e2b8', r: 2.6 },
-  earth: { color: '#7fb0ff', r: 2.8 },
-  mars: { color: '#e0805a', r: 2.2 },
-  jupiter: { color: '#e8cfa6', r: 4.4 },
-  saturn: { color: '#e9d39a', r: 3.8 },
-  uranus: { color: '#a6dce3', r: 3.2 },
-  neptune: { color: '#5b7ff0', r: 3.1 },
-};
-
+const ECLIPTIC_TILT = 0.525;
 /**
  * How fast the blast's flash may brighten and fade, per second, so scrolling back and forth over
  * it can't strobe.
@@ -134,7 +125,7 @@ const DESCENT: Record<Look, number[][]> = {
 const HOME: Record<Look, number[][]> = {
   night: [[9, 13, 34], [56, 44, 80]],
   dawn: [[16, 24, 56], [118, 74, 70]],
-  day: [[30, 72, 140], [168, 200, 228]],
+  day: [[16, 47, 104], [153, 200, 243]],
   dusk: [[24, 32, 78], [168, 100, 116]],
 };
 /** How much starlight shows once home: most at night, none by day. */
@@ -145,7 +136,6 @@ interface Galaxy {
   x: number;
   y: number;
   z: number;
-  size: number;
   tint: number[];
   first: number;
   last: number;
@@ -243,6 +233,39 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   // The mouse's lean, which moves the camera a little the same way as the drift
   let leanX = 0, leanY = 0, leaned = false;
   let galaxies: Galaxy[] = [];
+  let lang: 'en' | 'ar' = 'en';
+  const textures = new Map<string, ImageBitmap>();
+  const requested = new Set<string>();
+  // Additive emission maps are loaded as each region approaches. Keep the
+  // original generated portraits as an offline/decoding fallback.
+  async function requestMap(name: string) {
+    if (requested.has(name)) return;
+    requested.add(name);
+    try {
+      const response = await fetch('/space/' + name + '.webp');
+      if (!response.ok) return;
+      textures.set(name, await createImageBitmap(await response.blob()));
+      const galaxy = galaxies.find((g) => g.kind === name);
+      if (galaxy) galaxy.sprite = undefined;
+      if (name === 'milkyway') milkyWay = undefined;
+      drawnKey = '';
+    } catch {
+      /* paintGalaxy and the procedural mist still work */
+    }
+  }
+  const glint = radialSprite(64, [
+    [0, '255,255,255', 1],
+    [0.1, '186,223,255', 0.68],
+    [0.3, '78,142,255', 0.18],
+    [1, '60,90,255', 0],
+  ]);
+  const motes = Array.from({ length: 540 }, () => ({
+    a: rand(0, Math.PI * 2),
+    r: rand(0.08, 0.46),
+    z: rand(-0.19, 0.19),
+    size: rand(0.45, 1.35),
+    phase: rand(0, Math.PI * 2),
+  }));
 
   // The star field: position across the view (world units), depth when the camera is at 0, and
   // magnitude at that depth. The first `real` stars are the real sky over Amman.
@@ -304,7 +327,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         x: d.side * 0.42 * w * 1.6,
         y: -0.28 * h * 1.6,
         z: stride * leg.last + at,
-        size: 1.25 * h * 1.6,
         tint: d.tint,
         first: leg.first,
         last: leg.last,
@@ -318,7 +340,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   const moment = clockNow();
   const globe = createGlobe(1024, moment, makeCanvas);
   let photosAsked = false;
-  const sunSprite = softSprite(64, '255,236,196', 0.12);
+
   let milkyWay: Canvas | undefined;
   const orbiters = (() => {
     const all = solarSystem(moment);
@@ -366,17 +388,14 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   function drawHomeBack(L: number, fade: number) {
     const a = smooth(-1.8, -1, L) * (1 - smooth(0.15, 0.6, L)) * fade;
     if (a < 0.01) return;
-    if (!milkyWay) return;
-    const k = (0.9 * h * ZOOM ** L * breath) / (2 * GALAXY_RADIUS);
+    const disc = textures.get('milkyway') ?? milkyWay;
+    if (!disc) return;
+    const k = (Math.min(1.23 * h, 1.06 * w) * ZOOM ** L * breath) / (2 * GALAXY_RADIUS);
     const hx = cx - dx * 0.4;
     const hy = cy - dy * 0.4;
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a;
-    // Past full size the portrait's points of light would show as blocks; soften them as it grows
-    const soften = Math.max(0, k - 1.2) * 3;
-    if (soften > 0.5) ctx.filter = `blur(${soften.toFixed(1)}px)`;
-    ctx.drawImage(milkyWay, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
-    ctx.filter = 'none';
+    ctx.drawImage(disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
     ctx.globalCompositeOperation = 'source-over';
     // You are here
     const mark = smooth(-1, -0.5, L) * (1 - smooth(0.1, 0.6, L)) * fade;
@@ -386,11 +405,13 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
 
   /** The Solar System and the Earth, in front of the stars. */
   function drawHomeFront(L: number, fade: number) {
-    const showSystem = smooth(0.3, 0.85, L) * (1 - smooth(2.05, 2.5, L)) * fade;
-    const showEarth = smooth(0.3, 0.85, L) * fade;
+    const showSystem = smooth(0.3, 0.85, L) * (1 - smooth(1.68, 1.98, L)) * fade;
+    const showEarth = smooth(0.27, 0.74, L) * fade;
     if (showEarth < 0.01) return;
     // Pixels per unit of orbit, and the point the zoom closes in on: the Sun, then the Earth
-    const S = 0.136 * h * ZOOM ** (L - 1) * breath;
+    const unit = Math.min(0.145 * h, 0.082 * w);
+    const S = unit * ZOOM ** (L - 1) * breath;
+    const scale = clamp((S / 108) ** 0.62, 0.15, 2.5);
     const focus = smooth(1.15, 1.85, L);
     const fx = earthX * focus;
     const fy = earthY * focus;
@@ -398,64 +419,60 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     const hy = cy - dy * 0.4;
     const at = (x: number, y: number) => [hx + (x - fx) * S, hy + (y - fy) * S];
 
+    const [sx, sy] = at(0, 0);
     if (showSystem > 0.01) {
-      const [sx, sy] = at(0, 0);
-      const sunR = clamp(0.05 * S, 3, 70);
-      const halo = sunR * 9;
-      if (sx + halo > 0 && sx - halo < w && sy + halo > 0 && sy - halo < h) {
-        ctx.globalAlpha = showSystem;
-        ctx.drawImage(sunSprite, sx - halo, sy - halo, halo * 2, halo * 2);
-        ctx.fillStyle = '#fff6e4';
-        ctx.beginPath();
-        ctx.arc(sx, sy, sunR, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.globalAlpha = 0.42 * showSystem;
+      asteroidBelt(ctx, sx, sy, S, ECLIPTIC_TILT, orbitClock);
+      const planets: Planet[] = [];
       ctx.lineWidth = 1;
       for (const p of orbiters) {
         const rx = p.r * S;
         if (rx > 6 * Math.max(w, h)) continue;
-        ctx.globalAlpha = 0.3 * showSystem;
-        ctx.strokeStyle = '#c9a15b';
+        ctx.globalAlpha = showSystem * (p.key === 'earth' ? 0.49 : 0.26);
+        ctx.strokeStyle = p.key === 'earth' ? '#6bd9ff' : '#a5c0ff';
         ctx.beginPath();
         ctx.ellipse(sx, sy, rx, rx * ECLIPTIC_TILT, 0, 0, Math.PI * 2);
         ctx.stroke();
-        if (p.key === 'earth') continue;
         const [ox, oy] = place(p);
-        const [px, py] = at(ox, oy);
-        const look = ORBITER_LOOK[p.key];
-        ctx.globalAlpha = showSystem;
-        ctx.fillStyle = look.color;
-        ctx.beginPath();
-        ctx.arc(px, py, look.r, 0, Math.PI * 2);
-        ctx.fill();
-        if (p.key === 'saturn') {
-          ctx.strokeStyle = look.color;
-          ctx.beginPath();
-          ctx.ellipse(px, py, look.r * 2.4, look.r * 0.9, -0.3, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+        const [x, y] = at(ox, oy);
+        planets.push({ key: p.key, x, y });
+      }
+      ctx.globalAlpha = showSystem;
+      drawSun(ctx, sx, sy, clamp(0.16 * S, 3, 85), clock);
+      // Back-to-front orbital order for conjunctions.
+      planets.sort((a, b) => a.y - b.y);
+      for (const p of planets) {
+        if (p.key !== 'earth') drawPlanet(ctx, p.key, p.x, p.y, scale, Math.atan2(sy - p.y, sx - p.x));
+      }
+      const labelAlpha = smooth(0.74, 0.97, L) * (1 - smooth(1.16, 1.5, L)) * showSystem;
+      if (labelAlpha > 0.01) {
+        ctx.globalAlpha = labelAlpha;
+        labels(ctx, planets, w, h, scale, lang, sx, sy);
       }
     }
 
     // The Earth: a blue dot that grows into the globe, faster than the orbits around it
     const [ex, ey] = at(earthX, earthY);
-    const er = 0.3 * h * ZOOM ** ((L - 2) * 1.6) * breath;
-    const asGlobe = globe.done ? smooth(3, 8, er) : 0;
+    const er = Math.max(Math.min(8, 7 * scale), Math.min(0.34 * h, 0.407 * w) * ZOOM ** ((L - 2) * 1.6) * breath);
+    const asGlobe = globe.done ? smooth(3, 7, er) : 0;
     if (asGlobe < 1) {
       ctx.globalAlpha = showEarth * (1 - asGlobe);
-      ctx.fillStyle = ORBITER_LOOK.earth.color;
+      ctx.fillStyle = '#75c5ff';
       ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(ORBITER_LOOK.earth.r, er), 0, Math.PI * 2);
+      ctx.arc(ex, ey, er, 0, Math.PI * 2);
       ctx.fill();
     }
     if (asGlobe > 0 && er < 8 * Math.max(w, h)) {
       // A thin blue atmosphere, then the globe
-      const glow = ctx.createRadialGradient(ex, ey, er * 0.96, ex, ey, er * 1.12);
-      glow.addColorStop(0, 'rgba(120,170,255,0.45)');
+      const glow = ctx.createRadialGradient(ex, ey, er * 0.96, ex, ey, er * 1.4);
+      glow.addColorStop(0, '#d4f8ff');
+      glow.addColorStop(0.1, '#7ed7ffdc');
+      glow.addColorStop(0.16, '#217eff74');
+      glow.addColorStop(0.39, '#1f6bff27');
       glow.addColorStop(1, 'rgba(120,170,255,0)');
       ctx.globalAlpha = showEarth * asGlobe;
       ctx.fillStyle = glow;
-      ctx.fillRect(ex - er * 1.2, ey - er * 1.2, er * 2.4, er * 2.4);
+      ctx.fillRect(ex - er * 1.42, ey - er * 1.42, er * 2.84, er * 2.84);
       ctx.drawImage(globe.canvas, ex - er, ey - er, er * 2, er * 2);
       // Amman, marked where it lies on the globe
       const mark = smooth(1.6, 1.9, L) * (1 - smooth(2.2, 2.5, L)) * fade;
@@ -466,13 +483,29 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
         ctx.fill();
         ripple(ex, ey, mark);
+        ctx.save();
+        ctx.globalAlpha = mark;
+        ctx.strokeStyle = '#ffe3b1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ex + 7, ey - 7);
+        ctx.lineTo(ex + 34, ey - 34);
+        ctx.lineTo(ex + 50, ey - 34);
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 5;
+        ctx.font = 'bold 15px system-ui';
+        ctx.fillText(lang === 'ar' ? 'عمّان' : 'Amman', ex + 57, ey - 29);
+        ctx.restore();
       }
     }
     ctx.globalAlpha = 1;
   }
 
   /** How much a galaxy's section is the current one, for tinting space. */
-  const presence = (g: Galaxy) => smooth(g.first - 1, g.first - 0.3, u) * (1 - smooth(g.last + 0.3, g.last + 1, u));
+  const presence = (g: Galaxy) =>
+    smooth(g.first - 0.65, g.first - 0.08, u) * (1 - smooth(g.last + 0.12, g.last + 0.8, u));
 
   /**
    * Paint at most one galaxy a frame, before it is needed: every frame, even while nothing moves,
@@ -482,7 +515,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
    */
   function prepareGalaxies() {
     for (const g of galaxies) {
-      if (!g.sprite && g.z - z < (FAR + 4) * F) {
+      if (!requested.has(g.kind) && g.first < u + 4) void requestMap(g.kind);
+      if (!g.sprite && !textures.has(g.kind) && g.first < u + 1.25) {
         g.sprite = paintGalaxy(g.kind, makeCanvas);
         drawnKey = '';
         return;
@@ -490,8 +524,33 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     }
   }
 
-  function drawSpace(fade: number) {
+  // Projection of a tilted volume of stars around each luminous disc.
+  // The nearest particles pass the lens faster than the plane of the arms.
+  function clusters(g: Galaxy, x: number, y: number, size: number, light: number, angle: number) {
+    const edge = g.kind === 'sombrero' || g.kind === 'andromeda';
+    const tilt = edge ? 0.21 : 0.75;
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const travel = (u - g.first) / (g.last - g.first + 1);
+    for (const p of motes) {
+      const t = p.a + 0.015 * clock + 0.12 * travel;
+      const ax = p.r * Math.cos(t),
+        ay = p.r * Math.sin(t);
+      const depth = ay * (1 - tilt) + p.z;
+      const k = size / (1 + (depth * size) / (F * 2.6));
+      const flat = ay * tilt + 0.19 * p.z;
+      const sx = x + k * (ax * c - flat * s) + depth * dx;
+      const sy = y + k * (ax * s + flat * c) + depth * dy;
+      if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
+      const r = p.size * clamp(k / 800, 0.55, 1.7);
+      ctx.globalAlpha = light * (0.3 + 0.23 * Math.sin(p.phase + clock * 1.7));
+      if (p.size > 1.27) ctx.drawImage(glint, sx - 5 * r, sy - 5 * r, 10 * r, 10 * r);
+      ctx.fillStyle = '#d4eaff';
+      ctx.fillRect(sx - r / 2, sy - r / 2, r, r);
+    }
+  }
 
+  function drawSpace(fade: number) {
     // Each region of the route has its own color, glowing around its galaxy
     for (const g of galaxies) {
       const k = presence(g) * fade;
@@ -503,7 +562,11 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       let tint = tintSprites.get(g.kind);
       if (!tint) {
         const rgb = g.tint.join(',');
-        tint = radialSprite(128, [[0, rgb, 0.2], [0.5, rgb, 0.07], [1, rgb, 0]]);
+        tint = radialSprite(128, [
+          [0, rgb, 0.2],
+          [0.5, rgb, 0.07],
+          [1, rgb, 0],
+        ]);
         tintSprites.set(g.kind, tint);
       }
       ctx.globalAlpha = k;
@@ -511,24 +574,56 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.globalAlpha = 1;
     }
 
-    // Farthest first, so nearer galaxies lie over farther ones
     ctx.globalCompositeOperation = 'lighter';
-    const order = galaxies.filter((g) => g.sprite && g.z - z - dz > NEAR * F).sort((a, b) => b.z - a.z);
-    for (const g of order) {
-      const d = g.z - z - dz;
-      const size = (g.size * F) / d;
-      if (size < 4) continue;
-      const x = cx + (F * (g.x - dx)) / d;
-      const y = cy + (F * (g.y - dy)) / d;
-      if (x + size / 2 < 0 || x - size / 2 > w || y + size / 2 < 0 || y - size / 2 > h) continue;
-      // Faint while far away, so a distant destination never competes with the title in front
-      // of it; full strength from about two stops out
-      const alpha = 0.85 * smooth(24 * F, 8 * F, d) ** 0.8 * smooth(0.25 * F, 0.8 * F, d) * fade;
-      if (alpha < 0.01) continue;
+    // Follow each galaxy for the length of its section instead of flying
+    // past a tiny point on the last card. Overlap adjacent approaches.
+    const angles = { sombrero: -0.18, whirlpool: 0.25, triangulum: 0.5, andromeda: -0.62, milkyway: -0.35 };
+    for (const g of galaxies) {
+      const disc = textures.get(g.kind) ?? g.sprite;
+      const alpha = presence(g) * fade;
+      if (!disc || alpha < 0.005) continue;
+      const t = clamp((u - g.first + 0.5) / (g.last - g.first + 1));
+      const leave = smooth(g.last, g.last + 0.9, u);
+      const enter = smooth(g.first - 0.7, g.first + 0.4, u);
+      const angle = 0.085 * Math.sin(t * 4 + clock * 0.026) - 0.19 * leave;
+      const portrait = w < h;
+      const reach = Math.min(w * (portrait ? 1.52 : 1.08), h * 1.6);
+      const size = reach * (0.44 + 0.45 * t + 0.19 * enter + 0.98 * leave) * breath;
+      const side = Math.sign(g.x);
+      const offset = portrait ? 0.05 + 0.24 * t + 0.46 * leave : 0.12 + 0.13 * enter + 0.06 * t + 0.31 * leave;
+      const height = portrait ? -0.04 + 0.22 * t : -0.12 - 0.18 * Math.sin(t * 3.1) + 0.28 * leave;
+      const x = cx + side * w * offset - dx * (1 + t);
+      const y = cy + h * height - dy * (1 + t);
       ctx.globalAlpha = alpha;
-      ctx.drawImage(g.sprite!, x - size / 2, y - size / 2, size, size);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.drawImage(disc, -size / 2, -size / 2, size, size);
+      ctx.restore();
+      clusters(g, x, y, size, alpha, angles[g.kind] + angle);
     }
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // Two broad, distant banks of gas and the much closer mist at launch.
+  function vapor(amount: number, depth: number) {
+    const veil = textures.get('veil');
+    if (!veil || amount < 0.005) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? -1 : 1;
+      const drift = depth * (0.65 + i * 0.25) + clock * 0.019;
+      const size = Math.max(h, w) * (1.16 + 0.35 * Math.sin(drift * 0.44));
+      const x = cx + side * (0.38 * w + 0.08 * w * Math.sin(drift)) - dx * (1 + i);
+      const y = cy + 0.34 * h * Math.cos(drift + i * 3) - dy * (1 + i);
+      ctx.save();
+      ctx.globalAlpha = clamp(amount * (1 - i * 0.23));
+      ctx.translate(x, y);
+      ctx.rotate(i * 2.6 + drift * 0.11);
+      ctx.drawImage(veil, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
     ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -541,9 +636,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     const top = cy - (cy + 60) * reach;
     const bottom = cy + (h - cy + 60) * reach;
     const span = (FAR - NEAR) * F;
-    // Only a fast scroll warps: an ordinary move between stops runs at about 8 focal lengths a
-    // second and barely streaks
-    const warp = smooth(6 * F, 20 * F, Math.abs(speed));
+    // Blend pinpoints into streaks as the camera picks up speed.
+    const warp = smooth(1.2 * F, 9 * F, Math.abs(speed));
     const lag = speed * EXPOSURE;
     ctx.lineCap = 'round';
     for (let i = 0; i < X.length; i++) {
@@ -564,7 +658,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         smooth(near, near * 2.5, d) *
         dim * tw;
       if (alpha <= 0.01) continue;
-      const r = clamp(2.3 - 0.34 * m, 0.55, 3.2);
+      const r = clamp(1.9 - 0.29 * m, 0.43, 2.65);
       const color = C[i];
 
       if (warp > 0.02 && m < 5) {
@@ -589,6 +683,15 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       }
 
       ctx.globalAlpha = alpha;
+      if (m < .7) {
+        const beam = (1.65 - m) * 4;
+        ctx.globalAlpha = alpha * .38;
+        ctx.fillStyle = '#cceaff';
+        ctx.fillRect(x-beam,y-.35,2*beam,.7);
+        ctx.fillRect(x-.35,y-beam,.7,2*beam);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(glint,x-18,y-18,36,36);
+      }
       if (m < 2.2) {
         const g = Math.min(44, r * 8);
         ctx.drawImage(glows[color], x - g / 2, y - g / 2, g, g);
@@ -631,7 +734,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     // Landing back in Amman's air at the end, where the stars twinkle again
     const pre = smooth(0, 0.6, end);
     const landed = smooth(0.4, 1, end);
-    const twinkle = reduced ? 0 : landed;
+    const twinkle = reduced ? 0 : .4 + .6*landed;
     if (now - lightAt > 30_000) {
       lightAt = now;
       light = daylight(clockNow());
@@ -641,7 +744,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       drawnKey = '';
     }
     // Prepare the homecoming a little at a time, long before it is needed
-    if (globe.busy) globe.step();
+    if (globe.busy && u > .5) globe.step();
     // The beginning's gas and the galaxies, prepared ahead while the reader is still at the hero
     if (!nebula.ready) nebula.step();
     prepareGalaxies();
@@ -650,23 +753,31 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       photosAsked = true;
       loadEarthPhotos(EARTH_DAY, EARTH_NIGHT).then((p) => p && globe.usePhotos(p));
     }
-    if (!milkyWay && u > lastStop - 5 && galaxies.every((g) => g.sprite || g.z - z > (FAR + 4) * F)) {
+    if (u > lastStop - 5 && !requested.has('milkyway')) void requestMap('milkyway');
+    if (!milkyWay && !textures.has('milkyway') && u > lastStop - 1) {
       milkyWay = paintGalaxy('milkyway', makeCanvas);
     }
     // The drift: in open space, none over Amman
     const drift = reduced ? 0 : 1 - landed;
     const T = 2 * Math.PI * clock;
     dz = drift * 0.1 * F * Math.sin(T / 16);
-    dx = drift * (0.012 * w * Math.sin(T / 21) + 0.02 * w * leanX);
-    dy = drift * (0.009 * h * Math.sin(T / 27 + 1) + 0.016 * h * leanY);
+    dx = drift * w * (.012 * Math.sin(T / 21) + .032 * leanX + .056 * Math.sin(u * 1.3));
+    dy = drift * h * (.009 * Math.sin(T / 27 + 1) + .026 * leanY + .05 * Math.cos(u * 1.5));
     breath = 1 + drift * 0.015 * Math.sin(T / 16);
     const L = homeLevel(home);
     if (L > 0.3 && L < 2.5) orbitClock += dt;
 
-    const moving = Math.abs(speed) > 1 || meteors.active() || twinkle > 0.01 || globe.busy || leaned || genesis || weatherScene.busy();
+    // Do not repaint the black, covered canvas while the hero is idle.
+    if (u === 0 && drawnKey === 'covered') return;
+    if (u === 0) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0,0,w,h);
+      drawnKey = 'covered';
+      return;
+    }
+    const moving = Math.abs(speed) > 1 || meteors.active() || globe.busy || leaned || weatherScene.busy();
     leaned = false;
     const key = `${z.toFixed(1)}|${speed.toFixed(0)}|${home.toFixed(4)}|${end.toFixed(4)}|${w}|${h}`;
-    if (drift < 0.01 && !moving && key === drawnKey) return;
     // While only the slow drift moves, half the frame rate is plenty
     if (!moving && key === drawnKey && now - lastDraw < 30) return;
     drawnKey = key;
@@ -676,6 +787,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       // The void: nothing yet, not even darkness's color
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, w, h);
+      vapor(.18 * smooth(.03,.15,u), u*4);
       if (genesis) drawGenesis(glow, 0, 1, dt, intact);
       return;
     }
@@ -705,12 +817,18 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.translate(-cx, -cy);
     }
     // Galaxies and their color dim in a fast flight (a jump), so they never flash past
-    drawSpace(born * cosmos * (1 - pre) * (1 - 0.75 * smooth(6 * F, 20 * F, Math.abs(speed))));
+    vapor(born * (1-pre) * (.26 + .44 * (1-cosmos)) * (1-.65*smooth(.3,.9,L)), u*1.6);
+    drawSpace(born * cosmos * (1 - pre) * (1 - 0.54 * smooth(6 * F, 20 * F, Math.abs(speed))));
     // Home fades into Amman's sky as the city comes into view; by day the stars go with it
-    const homeFade = 1 - smooth(0.05, 0.45, end);
+    const homeFade = 1 - smooth(.09, .56, end);
     drawHomeBack(L, homeFade);
     drawStars(now / 1000, born * behindGas * (1 - (1 - starlight) * landed) * (1 - veil), twinkle, 1 / scale);
     drawHomeFront(L, homeFade);
+    // Backlit haze as the globe dissolves into the city sky.
+    if (end > 0 && veil < 1) {
+      const haze = smooth(0, .54, end) * (1 - smooth(.54, 1, end));
+      vapor((.74 * haze + .075 * landed) * (1 - veil), 26 + end);
+    }
     if (scaled) ctx.restore();
 
     if (!reduced) {
@@ -748,7 +866,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       w, h, cx, cy, F, dx, dy,
       k: (u - d0) / (d1 - d0),
       amount: smooth(d0, d0 + 0.07, u) * (1 - smooth(d1 - 0.12, d1, u)) * strength,
-      turn: 0.012 * clock,
+      turn: 0.012 * clock + .31 * u,
     });
   }
 
@@ -911,6 +1029,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     handle(msg: JourneyMessage) {
       switch (msg.type) {
         case 'init':
+          lang = msg.lang;
+          void requestMap('veil');
           reduced = msg.reducedMotion;
         // falls through
         case 'resize':

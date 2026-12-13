@@ -858,7 +858,7 @@ section h2 {
 .wf-mist {
   position: absolute;
   inset: 0;
-  opacity: var(--haze, 0);
+  opacity: var(--weather-haze, 0);
 }
 
 .wf-haze {
@@ -874,7 +874,7 @@ section h2 {
 /* Banks of it drifting across */
 .wf-mist {
   inset-inline-end: -100%;
-  opacity: calc(var(--haze, 0) * 0.75);
+  opacity: calc(var(--weather-haze, 0) * 0.75);
   background:
     radial-gradient(28% 16% at 12% 64%, rgb(var(--haze-rgb, 210 210 210) / 0.55), transparent),
     radial-gradient(22% 12% at 38% 72%, rgb(var(--haze-rgb, 210 210 210) / 0.45), transparent),
@@ -1303,7 +1303,7 @@ section h2 {
   opacity: 1;
 }
 
-.journey :is(.stats, .sky-caption, .intro) {
+.journey .sky-caption {
   display: none;
 }
 
@@ -1448,7 +1448,29 @@ section h2 {
   width: min(540px, 40vw);
 }
 
-.journey .about-text .intro + p { margin-top: 0; }
+.journey .overview .intro {
+  color: var(--starlight);
+  font-size: clamp(1.05rem, 1.36vw, 1.35rem);
+  line-height: 1.65;
+}
+.journey .overview .stats {
+  grid-template-columns: auto;
+  width: min(440px, 33vw);
+  gap: 1.4rem;
+  border: 0;
+  padding: 0;
+  animation: none;
+}
+.journey .stats li {
+  border-inline-start: 1px solid #9fcbffaa;
+  padding: .6rem 1.25rem;
+  background: linear-gradient(to right, #070b1cee, #070b1cbc 80%, transparent);
+  text-shadow: 0 1px 4px #050818;
+}
+[dir='rtl'].journey .stats li { background: linear-gradient(to left, #070b1cee, #070b1cbc 80%, transparent); }
+.journey .stats strong { font-size: clamp(1.5rem, 2.5vw, 2.7rem); color: #c7e1ff; }
+.journey .stats span { font-size: 1rem; color: #ebf2ff; }
+.journey .about-text p:first-child { margin-top: 0; }
 
 .journey .about-text p {
   font-size: 1.0625rem;
@@ -1877,4 +1899,70 @@ section h2 {
   :root:not(.journey) .certs { grid-template-columns: 1fr; }
   :root:not(.journey) .role-body { padding: 0; }
   .contact p, :root:not(.journey) .about-text .intro { font-size: 1.06rem; }
+}
+
+/* Room for free flight either side of the portfolio on touch screens. */
+.compact .launch-space { height: 124svh; }
+.compact .home-space { height: 398svh; }
+.compact .sky-caption { display: none; }
+.compact .hero { opacity: var(--opening, 1); }
+:root.compact main > section:not(#hero, #contact) {
+  margin-block-start: 22svh;
+  background: linear-gradient(transparent, #020614d9 var(--section), #020614d9 calc(100% - var(--section)), transparent);
+}
+:root.compact #about { margin-block-start: 0; }
+:root.compact #about::before { display: none; }
+:root.compact .sky-view:not([hidden]) {
+  display: block;
+  writing-mode: horizontal-tb;
+  inset: auto 1rem 1.5rem;
+  width: fit-content;
+  background: #030719a8;
+}
+.flight-tools:not([hidden]) {
+  position: fixed;
+  z-index: 32;
+  bottom: 1.4rem;
+  inset-inline-start: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.flight-tools :is(a,button) {
+  display: grid;
+  place-items: center;
+  color: var(--starlight);
+  cursor: pointer;
+  background: #060d208c;
+  border: 1px solid #adcdff4f;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  backdrop-filter: blur(12px);
+  transition: border-color 150ms, scale 150ms ease-out;
+}
+.flight-tools :is(a,button):hover { border-color: var(--moonlight); }
+.flight-tools :is(a,button):active { scale: .96; }
+.flight-tools svg { width: 18px; }
+.journey .site-header.scrolled::before { background: linear-gradient(#020410cc,transparent); border: 0; backdrop-filter: none; }
+.journey .sky-view { border-radius: 12px; background: #050918ad; backdrop-filter: blur(10px); }
+
+.city-plane { transform: translateY(calc(var(--descent, 0) * var(--depth))); }
+.skyline .crown { filter: drop-shadow(0 0 3px currentColor); }
+.skyline .traffic {
+  stroke: #ffe5bc;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 21 6 65 3 14 3 85;
+}
+.skyline .traffic:nth-child(even) { stroke: #ff8569; transform: translateY(2px); }
+@media (prefers-reduced-motion: no-preference) {
+  .skyline .traffic { animation: drive 22s linear var(--delay) infinite; }
+  .skyline .traffic:nth-child(even) { animation-direction: reverse; animation-duration: 26s; }
+}
+@keyframes drive { to { stroke-dashoffset: -600; } }
+
+#contact { scroll-margin-top: -5.5rem; }
+@media (max-width: 599px) {
+  .amman-now { --sh: min(34svh, 270px); }
+  .skyline { min-height: var(--sh); }
 }

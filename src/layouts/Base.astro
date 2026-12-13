@@ -93,10 +93,11 @@ const ld = jsonLd && JSON.stringify(jsonLd).replace(/</g, '\\u003c');
     {
       journey && (
         <script is:inline>
-          // Decide before first paint, so the page never jumps from one layout to the other. Same
-          // query as JOURNEY_QUERY in src/scripts/journey.ts.
-          if (new URLSearchParams(location.search).has('tour') && matchMedia('(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)').matches) {
-            document.documentElement.classList.add('journey');
+          // Choose before first paint. Smaller screens keep native document flow.
+          const reading = new URLSearchParams(location.search).has('read');
+          if (!reading && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+            const wide = matchMedia('(min-width: 900px) and (min-height: 560px)').matches;
+            document.documentElement.classList.add(wide ? 'journey' : 'compact');
           }
         </script>
       )

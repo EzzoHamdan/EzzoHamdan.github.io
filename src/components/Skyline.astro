@@ -38,9 +38,9 @@ const bump = (x: number, center: number, flat: number, fall: number) => {
 // Colors: sunlit limestone in a few tones, lavender shadow, and the pink-lavender dawn air that
 // distance mixes into everything
 const STONES = ['#e6c99f', '#dcbd92', '#ecd5b2', '#e0c0a4', '#d4b48a'];
-const SIDE = '#a99195';
+const SIDE = '#907d87';
 const ROOF = '#f8ead0';
-const WINDOW = '#5b566d';
+const WINDOW = '#43425e';
 const FRAME = '#5f86ad';
 const SHADE = '#bc9f86';
 const RAIL = '#5f5a6c';
@@ -90,7 +90,7 @@ const layer = () => {
 // Amman floodlights (the Citadel, the theatre, the mosque, the church); 'dome' for the mosque's
 // turquoise, which stays turquoise under its lights; 'glow' for the towers' windows. Set around a
 // landmark's drawing; it becomes part of the fill's key, so lit and unlit shapes never share a path
-type Kind = '' | 'flood' | 'dome' | 'glow';
+type Kind = '' | 'flood' | 'dome' | 'glow' | 'glass';
 let kind: Kind = '';
 const paint = (fill: string) => (kind && !fill.startsWith('url') ? `${fill}|${kind}` : fill);
 // Within a layer, shapes of one fill share a path, and paths paint in the order their fill was
@@ -458,7 +458,7 @@ addRaw('#3b3a42', 'M1062 98v-14h1.4v14zM1052 86h30v1.2h-30z');
 // The tallest: dark glass over a broad podium
 glass(1182, 72, 64);
 rect('#2b495c', 1246, 74, 12, 256);
-L.beacons.push({ x: 1214, y: 69 });
+L.beacons.push({ x: 1214, y: 35 });
 rect('#3c5f72', 1150, 238, 190, 92);
 rect('url(#amman-podium)', 1150, 240, 190, 90);
 rect('rgba(255, 214, 160, 0.7)', 1150, 238, 190, 1.4);
@@ -679,18 +679,18 @@ const snowTile = tile(
 // the light on it changes (LIGHTING), and so does the air between it and the viewer (AIR, mixed in
 // by each color's haze). Each color is a CSS variable (--c<n>) on the <svg>, first light by
 // default; the script blends the four versions by the Sun's height over Amman.
-const AIR: Record<Look, number[]> = { night: [34, 38, 68], dawn: HAZE, day: [200, 214, 230], dusk: [176, 128, 152] };
+const AIR: Record<Look, number[]> = { night: [34, 38, 68], dawn: HAZE, day: [165, 187, 216], dusk: [176, 128, 152] };
 /** How a look lights a surface: a multiplier per channel, then a lift toward white. */
 const LIGHTING: Record<Look | 'flood' | 'dome' | 'glass', [number[], number]> = {
-  night: [[0.2, 0.23, 0.36], 0],
+  night: [[0.13, 0.16, 0.29], 0],
   dawn: [[1, 1, 1], 0],
-  day: [[0.95, 0.99, 1.06], 0.06],
+  day: [[0.99, 0.97, 1.03], 0.02],
   dusk: [[0.88, 0.72, 0.74], 0],
   // At night: the landmarks under warm floodlights, the mosque's turquoise under its own, and the
   // towers' glass holding a little of the city's glow, so they stand apart from the sky
-  flood: [[0.84, 0.7, 0.5], 0],
-  dome: [[0.5, 0.74, 0.86], 0],
-  glass: [[0.38, 0.46, 0.6], 0],
+  flood: [[0.92, 0.68, 0.44], 0],
+  dome: [[0.58, 0.88, 0.97], 0],
+  glass: [[0.29, 0.42, 0.64], 0],
 };
 // Colors that don't follow the light but are replaced: the sky's glow, the mist and the rims of
 // first light along the crest and the towers' edges (alpha scales the original's)
@@ -725,7 +725,7 @@ function versions(key: string): Record<Look, number[]> {
       const [mul, lift] = LIGHTING[look === 'night' && (k === 'flood' || k === 'dome' || k === 'glass') ? k : look];
       rgb = [0, 1, 2].map((i) => Math.min(255, c[i] * mul[i]));
       rgb = rgb.map((v) => v + (255 - v) * lift);
-      if (look === 'night' && k === 'glow') rgb = mixRGB(rgb, WINDOW_GLOW, 0.7);
+      if (look === 'night' && k === 'glow') rgb = mixRGB(rgb, WINDOW_GLOW, 0.51);
       // The far hills' colors already hold first light's air; in other light, mix in that light's
       rgb = mixRGB(rgb, AIR[look], k === 'far' ? 0.45 : haze);
     }
@@ -782,11 +782,42 @@ const drawn = layers.map((l) => ({
   greens: l.greens,
   beacons: l.beacons,
 }));
+// Backlit ridges, with a broken line of rooftops along the nearer crest.
+function ridge(y: number, phase: number) {
+  let path = 'M0 270';
+  let lamps = '';
+  for (let x = 0; x < W; x += 4) {
+    const top = Math.round(y + 16 * Math.sin(x / 115 + phase) + 5 * Math.cos(x / 34) + 2 * Math.sin(x / 13) + 5 * rand());
+    path += `V${top}h4`;
+    if (rand() < .5) lamps += `M${x} ${top + 2 + Math.floor(rand() * 18)}h${pick([1, 2, 3])}`;
+  }
+  return { path: path + 'V270Z', lamps };
+}
+const ridges = [ridge(148, 2), ridge(173, 1)];
+
+// Windows on the towers are batched by tint. Break up entire floors and
+// vertical service shafts to keep the light from looking like a grid.
+const officeLights = ['', '', ''];
+for (const [left, top, width, bottom] of [
+  [734, 150, 30, 250], [770, 172, 22, 244], [905, 118, 56, 152],
+  [940, 152, 21, 244], [1182, 72, 64, 238], [1150, 238, 190, 264],
+  ...[1022, 1040, 1058].map(x => [x, 104, 9, 246]),
+]) {
+  for (let y = top + 3; y < bottom; y += 6) {
+    const density = rand() ** 1.6;
+    for (let x = left + 2; x < left + width - 4; x += 5) {
+      if (rand() > density || (x - left) % 25 === 17) continue;
+      const tint = pick([0, 0, 1, 2]);
+      officeLights[tint] += `M${x} ${y}h3v${pick([2, 3])}h-3Z`;
+    }
+  }
+}
+
 const D = {
   sun: [def('#ffd8a2', 'sun'), def('#ffb98a', 'sun')],
   far: [def('#b597ae', 'far'), def('#9e839f', 'far')],
   mist: def('#f3cbbd', 'mist'),
-  glass: ['#7aa9bb', '#3f6a80', '#22394d'].map((c) => def(c, 'glass')),
+  glass: ['#aedbea', '#49798f', '#14283c'].map((c) => def(c, 'glass')),
   cap: ['#9cc6d4', '#2c4d62'].map((c) => def(c, 'glass')),
   dome: ['#bff2f1', '#46b8c6', '#1b6f82'].map((c) => def(c, 'dome')),
   earth: ['#cfa98a', '#9f8074'].map((c) => def(c)),
@@ -820,6 +851,24 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   focusable="false"
 >
   <defs>
+    <radialGradient id="amman-daylight">
+      <stop stop-color="#fff8eb" />
+      <stop offset=".36" stop-color="#fff6e6" stop-opacity=".5" />
+      <stop offset="1" stop-color="#fffaf4" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="amman-halo">
+      <stop stop-color="#ffb063" stop-opacity=".95" />
+      <stop offset=".42" stop-color="#ff8348" stop-opacity=".4" />
+      <stop offset="1" stop-color="#e34e72" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="amman-reflection" x2="0" y2="1">
+      <stop stop-color="#f3e1da" stop-opacity=".52" />
+      <stop offset=".52" stop-color="#88bbff" stop-opacity=".06" />
+      <stop offset="1" stop-color="#ffbd72" stop-opacity=".55" />
+    </linearGradient>
+    <pattern id="amman-glazing" width="5" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 0V6H5" fill="none" stroke="#a2d5f3" stroke-opacity=".42" stroke-width=".85" />
+    </pattern>
     <radialGradient
       id="amman-sun"
       cx="0"
@@ -923,19 +972,58 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   </defs>
 
   <rect width={W} height={HORIZON_Y + 40} fill="url(#amman-sun)" style="opacity:var(--sun, 1)"></rect>
+  <g style="opacity:var(--sun,1)" fill="url(#amman-daylight)">
+    <ellipse cx="185" cy="166" rx="530" ry="157" opacity=".75" />
+    <ellipse cx="144" cy="126" rx="294" ry="17" opacity=".37" />
+    <ellipse cx="82" cy="103" rx="192" ry="12" opacity=".55" />
+    <ellipse cx="379" cy="114" rx="143" ry="6" opacity=".29" />
+    <ellipse cx="897" cy="83" rx="211" ry="9" opacity=".31" />
+    <ellipse cx="936" cy="102" rx="302" ry="12" opacity=".38" />
+    <ellipse cx="1300" cy="142" rx="294" ry="26" opacity=".41" />
+  </g>
+  <g style="opacity:var(--lamps,0)">
+    <ellipse cx="410" cy="223" rx="700" ry="219" fill="url(#amman-halo)" />
+    <ellipse cx="1160" cy="199" rx="620" ry="173" fill="url(#amman-halo)" opacity=".8" />
+  </g>
+  {ridges.map((hill, i) => (
+    <g class="city-plane" style={`--depth:${9 + i * 8}px`}>
+      <path d={hill.path} style={`fill:${D.far[i]}`} opacity={.32 + .26 * i} />
+      <path d={hill.lamps} stroke="#ffdd96" style="opacity:var(--lamps,0)" />
+    </g>
+  ))}
   {
-    drawn.map((l) => (
-      <Fragment>
+    drawn.map((l, index) => (
+      <g class="city-plane" style={`--depth:${Math.round(20 + 168 * (index / drawn.length) ** 1.5)}px`}>
         {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
         {l.caps && <path class="snowcap" d={l.caps} />}
         {l.strokes.map((st) => <path d={st.d} fill="none" style={st.style} stroke-width={st.width} stroke-linecap="round" />)}
+        {index === 1 && (
+          <Fragment>
+            <path d="M1182 72l64 -23v23ZM1246 49l12 9v16l-12 -2ZM739 150v-6h20v6M777 172v-6h10v6M1020 98v-7h32v7" style={`fill:${D.glass[2]}`} />
+            <path d="M734 150h30v100h-30ZM770 172h22v78h-22ZM905 118h56v34h-56ZM940 152h21v98h-21ZM1182 72l64 -23v189h-64Z" fill="url(#amman-glazing)" />
+            <path d="M1182 72l37 -13v59l-37 66ZM1182 195l37 -65v16l-37 65ZM905 118h16l-16 31ZM734 150h20l-20 72Z" fill="url(#amman-reflection)" />
+            <path d="M1182 72l64 -23v189M1214 60V36M734 150h30M770 172h22M905 118h56M1014 98h62M858 152h70" stroke="#d5f0ff" stroke-width="1.3" fill="none" opacity=".82" />
+            <g style="opacity:var(--lamps,0)">
+              {officeLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
+              <path d="M1182 236V72l64 -23v189M1249 54v184M734 150h30M770 172h22M905 118h56" stroke="#79dfff" stroke-width="1.7" fill="none" class="crown" />
+              <path d="M1014 98h62v143M1018 101h54M858 152h70M1150 238h189" stroke="#ffb35c" stroke-width="2" fill="none" class="crown" />
+            </g>
+          </Fragment>
+        )}
+        {index === 0 && (
+          <g style="opacity:var(--lamps,0)">
+            <defs><path id="amman-road" d="M-10 223Q212 201 396 234T808 241T1200 230T1450 244" fill="none" /></defs>
+            <use href="#amman-road" stroke="#ffad6470" stroke-width="2" />
+            {[0, 1, 2, 3].map(i => <use href="#amman-road" class="traffic" style={`--delay:${-13 * i}s`} />)}
+          </g>
+        )}
         {l.lamps.map((g) => <path class:list={['lamp', { cool: g.cool }]} style={`--t:${g.tier}`} d={g.d} />)}
         {l.lights.map((w) => (
           <rect class:list={['lit', { fades: w.out < 70 }]} x={w.x} y={w.y} width={w.w} height={w.h} style={`--out:${w.out}%`} />
         ))}
         {l.greens.map((g) => <circle class="green" cx={g.x} cy={g.y} r={g.r} />)}
         {l.beacons.map((b, i) => <circle class="beacon" cx={b.x} cy={b.y} r="1.8" style={`animation-delay:${-i * 0.8}s`} />)}
-      </Fragment>
+      </g>
     ))
   }
   {/* Rooftop pigeons, circling over the city */}
@@ -980,7 +1068,7 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
 
   // The scene's wash over the sky, [middle, low, bottom] as [r, g, b, alpha], by look
   const WASH: Record<Look, number[][]> = {
-    night: [[8, 12, 34, 0.5], [60, 46, 96, 0.3], [80, 60, 110, 0.4]],
+    night: [[14, 32, 76, 0.32], [100, 68, 142, 0.49], [139, 68, 120, 0.36]],
     dawn: [[26, 34, 80, 0.55], [240, 163, 94, 0.32], [240, 163, 94, 0.5]],
     day: [[30, 70, 140, 0.22], [230, 240, 250, 0.16], [240, 246, 252, 0.28]],
     dusk: [[30, 30, 80, 0.5], [220, 130, 140, 0.3], [230, 140, 150, 0.45]],
@@ -1034,11 +1122,14 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
       if (!front) return;
       front.toggleAttribute('data-rain', !!wx && wx.rain > 0);
       front.toggleAttribute('data-snow', !!wx && wx.snow > 0);
-      if (!wx) return;
+      if (!wx) {
+        front.style.removeProperty('--weather-haze');
+        return;
+      }
       front.style.setProperty('--rain', (wx.rain * (0.8 - 0.3 * dark)).toFixed(3));
       front.style.setProperty('--snow', (0.45 + 0.55 * wx.snow).toFixed(3));
       const dusty = wx.dust >= wx.fog;
-      front.style.setProperty('--haze', Math.max(wx.dust, wx.fog).toFixed(3));
+      front.style.setProperty('--weather-haze', Math.max(wx.dust, wx.fog).toFixed(3));
       front.style.setProperty('--haze-rgb', byLight(dusty ? DUST_AIR : FOG_AIR, light).map(Math.round).join(' '));
       // Rain and snow lean with the wind: from the east one way, from the west the other
       const side = Math.sin((wx.windFrom * Math.PI) / 180) >= 0 ? 1 : -1;

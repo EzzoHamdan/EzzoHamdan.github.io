@@ -10,7 +10,7 @@
  *
  * Cheap on purpose (Safari paints large gradients slowly): the clouds are painted a band of rows
  * per frame from the moment the sky starts, long before they are needed (`step`), and every
- * frame draws the sheets into a small layer (a third of the screen's size each way), which is
+ * frame draws the sheets into a small layer (just over half the screen's size each way), which is
  * stretched over the sky once. The gas is soft, so the small layer never shows.
  */
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
@@ -19,9 +19,9 @@ type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 /** Each cloud's texture size, in pixels. */
 const TEX = 256;
 /** Rows of one cloud painted per frame. */
-const ROWS = 12;
+const ROWS = 28;
 /** The layer's size against the screen. */
-const LAYER = 1 / 3;
+const LAYER = .56;
 
 /**
  * Thin, middle and dense gas for each palette, in the order the camera meets them: the blast's
@@ -79,7 +79,7 @@ const SIZE = 1.9;
  * Each sheet's share of light. The sheets add their light, and with no opening in the middle
  * (no tunnel) they all overlap there, which burned to white at full strength.
  */
-const GAIN = 0.62;
+const GAIN = 0.48;
 
 function seeded(seed: number) {
   let a = seed >>> 0;
@@ -93,7 +93,7 @@ function seeded(seed: number) {
 }
 
 /** 2D gradient noise, about -0.7..0.7, from a seeded permutation. */
-function gradientNoise(seed: number) {
+export function gradientNoise(seed: number) {
   const rnd = seeded(seed);
   const p = Array.from({ length: 256 }, (_, i) => i);
   for (let i = 255; i > 0; i--) {
@@ -204,7 +204,7 @@ export function createNebula(makeCanvas: (w: number, h: number) => Canvas) {
 
   // Newborn stars inside the gas: across the passage (`at`), off the line of flight (r, angle)
   const rnd = seeded(29);
-  const STARS = Array.from({ length: 90 }, () => ({
+  const STARS = Array.from({ length: 240 }, () => ({
     at: rnd(),
     r: 0.12 + 0.9 * rnd() ** 0.7,
     angle: rnd() * Math.PI * 2,

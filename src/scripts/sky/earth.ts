@@ -9,6 +9,7 @@
  * the night side, both public domain (src/assets/earth, see the README's credits). The new picture replaces the old one only when it is complete, and if
  * the photographs never arrive, the drawn map stays.
  */
+import { gradientNoise } from './nebula';
 import map from '../../data/earth.json';
 import { AMMAN, RAD, subsolarPoint } from './astro';
 
@@ -108,7 +109,18 @@ const DAWN = [255, 146, 86];
 /** How bright the night picture is drawn: a little under its own, so the night side stays night. */
 const NIGHT_GAIN = 0.9;
 /** How much the city lights are brightened, and their color (sodium and LED light from orbit). */
-const LIGHTS_BOOST = 1.6;
+const LIGHTS_BOOST = 2.6;
+const ATMOSPHERE = [60, 146, 252];
+const noise = gradientNoise(176);
+
+// A high, wispy cloud layer for the illustration. The broad curl deforms
+// the finer octaves so cloud bands follow the same underlying currents.
+function clouds(x: number, y: number) {
+  const a = x * 8 + noise(3 * x, 4 * y);
+  const b = y * 13 + 2.5 * noise(5 * x, 3 * y);
+  const field = noise(a, b) + .53 * noise(a * 3, b * 3) + .3 * noise(a * 9, b * 9) + .21 * noise(a * 20, b * 20);
+  return .75 * smooth(.18, .74, field);
+}
 const CITY = [1, 0.78, 0.5];
 
 const smooth = (a: number, b: number, x: number) => {
@@ -185,7 +197,9 @@ export function createGlobe(size: number, at: number, makeCanvas: (w: number, h:
           if (photos) {
             // The photographs: the day picture, darkening toward the line between night and day,
             // and the night picture beyond it
-            const light = 0.3 + 0.7 * smooth(-0.02, 0.4, mu);
+            const light = .28 + .72 * smooth(-.03, .62, mu);
+            const cloud = clouds(x, y);
+            const air = (1 - z) ** 3 * (.53 + .47 * day);
             // City lights are warm and the moonlit land is blue, so warmth picks out the lights,
             // which the resized picture has dimmed; they get brightened back
             const { night, width: PW, height: PH } = photos;
@@ -193,7 +207,10 @@ export function createGlobe(size: number, at: number, makeCanvas: (w: number, h:
             for (let c = 0; c < 3; c++) {
               const surface = sample(photos.day, PW, PH, 4, c, lat, lon);
               const dark = NIGHT_GAIN * sample(night, PW, PH, 4, c, lat, lon) + LIGHTS_BOOST * warmth * CITY[c];
-              px[i + c] = (dark + (surface * light - dark) * day + DAWN[c] * glow) * limb;
+              const sunlit = (surface + cloud * (255 - surface)) * light;
+              const moonlit = dark + cloud * (12 + c * 9);
+              const ground = moonlit + (sunlit - moonlit) * day + DAWN[c] * glow;
+              px[i + c] = ground * limb + air * ATMOSPHERE[c];
             }
             px[i + 3] = 255 * edge;
             continue;

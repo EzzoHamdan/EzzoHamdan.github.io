@@ -7,7 +7,7 @@
   import type { JourneyMessage } from '../scripts/sky/journey';
   import { planetNames, showers, starNames } from '../data/sky-names';
   import { PLANETS, clockOffset, night } from '../scripts/sky/astro';
-  import { ammanNow, startJourney } from '../scripts/journey';
+  import { ammanNow, startJourney, startCompactJourney } from '../scripts/journey';
   import { latestWeather, onWeather, weatherLine } from '../scripts/weather';
 
   const canvas = document.getElementById('sky') as HTMLCanvasElement;
@@ -15,11 +15,14 @@
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
   const calm = document.body.dataset.sky === 'calm';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const size = () => ({ width: innerWidth, height: innerHeight, dpr: Math.min(devicePixelRatio || 1, 2) });
-  // Base.astro enables the optional tour before first paint on wide screens with motion
-  // allowed. Otherwise the sky is the turning dome. The page
-  // side of the journey starts right away: it lays out the scroll track.
-  const journey = document.documentElement.classList.contains('journey') ? startJourney() : null;
+  // Limit full-screen compositing cost on high-density laptops and phones.
+  const size = () => ({
+    width: innerWidth,
+    height: innerHeight,
+    dpr: Math.min(devicePixelRatio || 1, innerWidth < 900 ? 1.5 : 2, Math.sqrt(3_600_000 / (innerWidth * innerHeight))),
+  });
+  const modes = document.documentElement.classList;
+  const journey = modes.contains('journey') ? startJourney() : modes.contains('compact') ? startCompactJourney() : null;
 
   // What the camera is looking at, as it moves from section to section
   const viewCaption = document.getElementById('sky-view') as HTMLElement;
@@ -92,7 +95,7 @@
 
   type Message = SkyMessage | JourneyMessage;
   async function connect(): Promise<(msg: Message) => void> {
-    const init = { ...size(), reducedMotion: motion.matches, calm, mode: journey ? 'journey' : 'dome', clockOffset: clockOffset() } as const;
+    const init = { ...size(), lang, reducedMotion: motion.matches, calm, mode: journey ? 'journey' : 'dome', clockOffset: clockOffset() } as const;
     if ('transferControlToOffscreen' in canvas) {
       const worker = new Worker(new URL('../scripts/sky/worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (event: MessageEvent<SkyEvent>) => onSkyEvent(event.data);
@@ -234,7 +237,8 @@
     }
   }
 
-  // Wait until the page has painted so the sky never competes with the content
-  if ('requestIdleCallback' in window) requestIdleCallback(() => void start(), { timeout: 1200 });
+  // Prepare the mist early, even when the visitor scrolls immediately.
+  if (journey) requestAnimationFrame(() => void start());
+  else if ('requestIdleCallback' in window) requestIdleCallback(() => void start(), { timeout: 1200 });
   else setTimeout(() => void start(), 200);
 </script>

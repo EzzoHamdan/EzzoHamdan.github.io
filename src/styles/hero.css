@@ -195,7 +195,7 @@
 }
 .tour-start svg { width: 23px; height: 23px; color: #acccff; }
 @media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
-  .interactive:not(.journey) .tour-start { display: flex; }
+  .journey .reading, .interactive:not(.journey, .compact) .flight { display: flex; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -341,7 +341,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
-    :root:not(.journey) .landscape img {
+    :root:not(.journey, .compact) .landscape img {
       animation-name: approach;
       animation-timing-function: linear;
       animation-fill-mode: both;

@@ -13,7 +13,7 @@
  *   approaches), turned like a wall on its side of the route, and swings flat into the center.
  *   Content "renders" in from top to bottom; titles assemble from scattered points of starlight.
  * - At the stop: the plane is flat, centered and fully crisp. The camera slows to half its average
- *   speed (EVEN) and the text to a quarter (TEXT_EVEN), but neither ever stops, so every bit of
+ *   speed (EVEN) and the text slows further (panelZ), but neither ever stops, so every bit of
  *   scrolling moves the scene. Reading happens wherever the reader stops scrolling near it (within
  *   SETTLED, it counts as settled).
  * - Depart: the plane peels off to its side (titles rise overhead) and fades as the camera moves on.
@@ -77,13 +77,12 @@ interface Part {
  */
 const EVEN = 0.5;
 /**
- * The same for the text planes, which slow down more near their stop (to a quarter of their
- * average speed), so a reader who stops a little past one still finds it whole, while the stars
+ * The same for the text planes, which slow down more near their stop, so a reader who stops a little past one still finds it whole, while the stars
  * behind keep moving at half speed. Nothing in space sits beside the text to show the difference.
  */
-const TEXT_EVEN = 0.25;
+const TEXT_EVEN = 0.14;
 /** How far along its arrival or departure a plane still counts as settled: crisp and clickable. */
-const SETTLED = 0.05;
+const SETTLED = 0.085;
 /** Camera travel per stop, in focal lengths. */
 const STRIDE = 4;
 /** Scroll length of a content stop, in viewport heights. */
@@ -94,7 +93,7 @@ const PACE = 0.95;
  */
 const WEIGHT: Record<Kind, number> = { hero: 5.25, title: 0.65, panel: 1 };
 /** How long the camera takes to catch up with the scroll position, in seconds. */
-const LAG = 0.14;
+const LAG = 0.115;
 /**
  * A menu jump that crosses the beginning or the homecoming slows down through them, so the Big
  * Bang and the dive home play as they do when scrolled slowly: milliseconds of flight per unit of
@@ -106,7 +105,7 @@ const LAG = 0.14;
  * lurches, and the flight keeps an even speed with soft ends (`cruise`, RAMP of its time at each
  * end).
  */
-const PACED = { GENESIS_MS: 5460, STILL_MS: 1150, DUST_MS: 2100, HOME_MS: 900, OPEN_MS: 150, LAND_MS: 900, BASE_MS: 500, MAX_MS: 7000, RAMP: 0.2 } as const;
+const PACED = { GENESIS_MS: 5460, STILL_MS: 1150, DUST_MS: 2100, HOME_MS: 900, OPEN_MS: 150, LAND_MS: 900, BASE_MS: 500, MAX_MS: 3100, RAMP: 0.2 } as const;
 
 /**
  * Where a paced flight speeds up out of the beginning, on the route: from the end of the gas to
@@ -135,7 +134,7 @@ const cruise = (t: number) => {
  * home (sky/journey.ts::drawHome), then the landing at dawn over Amman.
  */
 const HOME_STAGES = ['milkyway', 'sun', 'earth'] as const;
-const HOME_WEIGHT = 0.8;
+const HOME_WEIGHT = 1.12;
 
 /** What the camera is passing, by section or homecoming stage, for the caption. */
 const CAPTIONS = {
@@ -291,7 +290,24 @@ export function startJourney() {
   const captionDistance = Object.assign(document.createElement('span'), { className: 'sky-distance' });
   viewCaption?.replaceChildren(captionName, captionDistance);
   const scrollCue = document.getElementById('scroll-cue');
+  const tools = document.querySelector<HTMLElement>('.flight-tools')!;
+  const next = tools.querySelector<HTMLButtonElement>('.step-forward')!;
+  const prev = tools.querySelector<HTMLButtonElement>('.step-back')!;
+  const read = tools.querySelector<HTMLAnchorElement>('a')!;
   const skyline = document.querySelector<SVGSVGElement>('.skyline');
+
+  // Give the introduction its own stop while keeping a single copy in
+  // the reading layout and in the static HTML.
+  const stats = main.querySelector<HTMLElement>('.stats')!;
+  const intro = main.querySelector<HTMLElement>('.intro')!;
+  const overview = document.createElement('div');
+  overview.dataset.stop = 'panel';
+  overview.className = 'overview';
+  stats.before(overview);
+  stats.dataset.part = 'visual';
+  stats.dataset.at = '-0.24,0,0.08';
+  intro.dataset.part = 'card';
+  overview.append(intro, stats);
 
   let content = 0;
   const stops: Stop[] = [...main.querySelectorAll<HTMLElement>('[data-stop]')].map((el) => {
@@ -300,7 +316,7 @@ export function startJourney() {
     let lift = 0;
     if (kind === 'hero') side = -1;
     if (kind === 'panel') {
-      side = content % 2 ? -1 : 1;
+      side = content % 2 ? 1 : -1;
       lift = [0, 0.7, -0.7][content % 3];
       content++;
     }
@@ -308,7 +324,7 @@ export function startJourney() {
     const parts: Part[] = [...el.querySelectorAll<HTMLElement>('[data-part]')].map((p) => {
       const card = p.dataset.part === 'card';
       const [x, y, dz] = (p.dataset.at ?? (card ? '0.2,0,0' : '-0.26,0,0.35')).split(',').map(Number);
-      return { el: p, card, x, y, dz, turn: card ? 10 : 4, fit: 1, last: '' };
+      return { el: p, card, x, y, dz, turn: card ? 8 : 4, fit: 1, last: '' };
     });
     return { el, kind, section: el.closest('section')?.id ?? '', weight: WEIGHT[kind], side, lift, y: 0, fit: 1, last: '', parts };
   });
@@ -410,7 +426,14 @@ export function startJourney() {
   }
 
   /** The camera's distance along the route for the text: slower near stops than cameraZ (TEXT_EVEN). */
-  const panelZ = (u: number) => STRIDE * F * along(u, TEXT_EVEN);
+  function panelZ(u: number) {
+    // The sky keeps travelling. Around reading positions the words nearly
+    // hold still, so a wheel notch either side of a panel is still readable.
+    const i = Math.floor(u);
+    const t = u - i;
+    const k = smooth(.22, .78, t);
+    return STRIDE * F * (i + .035 * t + .965 * k);
+  }
 
   // The mouse's lean moves the camera a little across; near things shift more than far ones
   let px = 0, py = 0;
@@ -434,7 +457,8 @@ export function startJourney() {
       if (shown && D > 0.3 * F && D < 6 * F) {
         const x = s.side * p.x * vw - camX;
         const y = p.y * vh - camY;
-        const turn = -Math.sign(s.side * p.x) * p.turn;
+        const approach = smooth(.05, .75, Math.abs(i - zP / (STRIDE * F)));
+        const turn = -Math.sign(s.side * p.x) * p.turn * (.16 + 1.6 * approach);
         transform = `perspective(${F}px) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${(F - D).toFixed(1)}px) rotateY(${turn.toFixed(2)}deg)`;
         // Fades in from far ahead, out as it passes close by
         opacity = smooth(5.2 * F, 3.2 * F, D) * (1 - smooth(0.8 * F, 0.42 * F, D)) * (1 - 0.6 * warp);
@@ -590,6 +614,13 @@ export function startJourney() {
     if (!viewCaption) return;
     const near = stops[Math.min(lastStop, Math.round(u))];
     const stage = Math.round(u) - lastStop - 1;
+    const arrived = landing() > .35;
+    tools.hidden = u < .14 || arrived;
+    const section = near.section === 'hero' ? 'about' : near.section;
+    if (read.hash !== '#' + section) read.hash = section;
+    if (contact && scrollY + vh * 1.5 > contactTop) {
+      contact.style.setProperty('--descent', (1 - landing()).toFixed(3));
+    }
     // Between the hero and the first title lies the beginning (sky/journey.ts::GENESIS)
     const key =
       landing() > 0.35
@@ -692,7 +723,7 @@ export function startJourney() {
   }
 
   function frame(now: number) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000 || 1 / 60);
+    const dt = clamp((now - lastTime) / 1000, .001, .05);
     lastTime = now;
     if (flight) {
       // The page scrolls along with the jump, so the header, the address and the landing at the
@@ -703,7 +734,7 @@ export function startJourney() {
       scrollTo({ top: y, behavior: 'instant' });
       eased = target = routeAt(y);
       const z = flight.pace ? flightZ(eased) : flight.z0 + (flight.z1 - flight.z0) * k;
-      const speed = (z - lastZ) / dt;
+      const speed = (z - lastZ) / Math.max(.001, dt);
       lastZ = z;
       renderFlight(flight, t);
       send(z, speed);
@@ -720,7 +751,7 @@ export function startJourney() {
     if (Math.abs(target - eased) < 0.0004) eased = target;
     rate += (Math.abs(eased - before) / dt - rate) * (1 - Math.exp(-dt / 0.12));
     const z = cameraZ(eased);
-    const speed = (z - lastZ) / dt;
+    const speed = (z - lastZ) / Math.max(.001, dt);
     lastZ = z;
     render(eased, rate);
     if (eased !== target || rate > 0.02) {
@@ -748,9 +779,8 @@ export function startJourney() {
     wake();
   }
 
-  /** Fly to a scroll position: one smooth jump if it is more than a stop away (see renderFlight). */
   /**
-   * Scrolling through the beginning plays it no faster than a menu jump does (paceAt): a flick
+   * Limit the pace through the beginning (paceAt): a flick
    * used to cross the hero's departure, the swelling light and the whole blast in a tenth of a
    * second, too fast for the flash to even brighten. Over the first leg (to BLAST_OUT's end) each
    * step is held to that pace, and the camera catches up with the scroll once the beginning has
@@ -759,11 +789,12 @@ export function startJourney() {
    */
   function throughBang(from: number, to: number, dt: number) {
     const top = BLAST_OUT[1];
-    if (Math.min(from, to) >= top) return to;
+    // Follow a scrollbar drag, End, or a very large trackpad fling immediately.
+    if (Math.min(from, to) >= top || Math.abs(from - target) > top) return to;
     const start = Math.min(from, top);
     const end = GENESIS.bang + GENESIS.blast;
     const inBlast = smooth(GENESIS.bang - 0.03, GENESIS.bang + 0.01, start) * (1 - smooth(end - 0.01, end + 0.03, start));
-    const most = ((dt * 1000) / paceAt(start)) * (to < from ? REWIND - (REWIND - 1) * inBlast : 1);
+    const most = ((dt * 1350) / paceAt(start)) * (to < from ? REWIND - (REWIND - 1) * inBlast : 1);
     return to > from ? Math.min(to, start + most) : Math.max(to, start - most);
   }
 
@@ -820,7 +851,7 @@ export function startJourney() {
       land = land2;
     }
     for (let k = 1; k <= N; k++) at[k] /= total || 1;
-    return { pace: { ys, at }, ms: Math.min(PACED.MAX_MS, PACED.BASE_MS + total) };
+    return { pace: { ys, at }, ms: Math.min(PACED.MAX_MS, PACED.BASE_MS + total * .52) };
   }
 
   /** Where a paced flight is after `share` (0..1) of its time. */
@@ -845,7 +876,7 @@ export function startJourney() {
     // short, and slows down through them: scrolled through, they replayed the Big Bang or the
     // dive home at speed
     const open = Math.min(u1, eased) >= 1 && Math.max(u1, eased) <= lastStop && landingAt(Math.max(scrollY, y)) === 0;
-    if (distance <= 1.25 && open) {
+    if (!flight && distance <= 1.25 && open) {
       scrollTo({ top: y, behavior: 'smooth' });
       return;
     }
@@ -877,7 +908,9 @@ export function startJourney() {
   };
   addEventListener('wheel', takeOver, { passive: true });
   addEventListener('touchstart', takeOver, { passive: true });
-  addEventListener('keydown', takeOver);
+  addEventListener('keydown', (event) => {
+    if (['Home', 'End', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) takeOver();
+  });
 
   /** Section links land on the first content panel. Direct stop links land on that stop. */
   function targetFor(id: string) {
@@ -894,17 +927,43 @@ export function startJourney() {
   history.scrollRestoration = 'manual';
   layout();
   eased = target = routeAt(scrollY);
-  const launch = new URLSearchParams(location.search).get('tour') === 'start';
   const anchor = location.hash.slice(1);
-  const saved = Number(sessionStorage.getItem(`journey:${location.pathname}`) ?? NaN);
-  const start = launch ? 0 : anchor ? targetFor(anchor) : Number.isFinite(saved) ? saved : null;
+  const memoryKey = `journey:${location.pathname}`;
+  let saved = NaN;
+  try {
+    saved = Number(sessionStorage.getItem(memoryKey) ?? NaN);
+    addEventListener('pagehide', () => {
+      try { sessionStorage.setItem(memoryKey, String(scrollY)); } catch { /* Storage is optional. */ }
+    });
+  } catch { /* Private browsing can block storage. */ }
+  const reload = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'reload';
+  const start = anchor ? targetFor(anchor) : reload && Number.isFinite(saved) ? saved : null;
   if (start !== null) {
     scrollTo({ top: start, behavior: 'instant' });
     eased = target = routeAt(scrollY);
   }
   render(eased, 0);
   lastZ = cameraZ(eased);
-  addEventListener('pagehide', () => sessionStorage.setItem(`journey:${location.pathname}`, String(scrollY)));
+  // Native URL fragment scrolling can run after module scripts, targeting
+  // the start of the track instead of its first readable panel.
+  if (anchor && start !== null) {
+    const pending = new AbortController();
+    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      addEventListener(type, () => pending.abort(), { passive: true, signal: pending.signal });
+    }
+    const align = () => requestAnimationFrame(() => {
+      if (pending.signal.aborted) return;
+      pending.abort();
+      const y = targetFor(anchor);
+      if (y === null || location.hash.slice(1) !== anchor) return;
+      scrollTo({ top: y, behavior: 'instant' });
+      eased = target = routeAt(scrollY);
+      lastZ = cameraZ(eased);
+      wake();
+    });
+    if (document.readyState === 'complete') align();
+    else addEventListener('load', align, { once: true });
+  }
   addEventListener('scroll', onScroll, { passive: true });
 
   let resizeTimer: ReturnType<typeof setTimeout>;
@@ -917,14 +976,43 @@ export function startJourney() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(layout, 150);
   });
-  stops.forEach((s) => observer.observe(s.el));
-  // Crossing into a narrow screen or reduced motion: the page becomes the plain dome again
+  stops.forEach((s) => {
+    observer.observe(s.el);
+    for (const part of s.parts) observer.observe(part.el);
+  });
+  // Rebuild for native scrolling when the layout or motion preference changes.
   matchMedia(JOURNEY_QUERY).addEventListener('change', () => location.reload());
+
+  // Discrete navigation complements free scrolling, including the three
+  // unlabelled-in-the-header stops on the way back to Amman.
+  function step(direction: number) {
+    const points = [
+      0,
+      ...stops.filter((s) => s.kind === 'panel').map((s) => s.y),
+      ...homeY,
+      root.scrollHeight - vh,
+    ];
+    const y = flight?.y1 ?? scrollY;
+    const goal = direction > 0 ? points.find((p) => p > y + 3) : points.reverse().find((p) => p < y - 3);
+    if (goal !== undefined) flyTo(goal);
+  }
+  prev.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
+  addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'PageDown' && event.key !== 'PageUp') return;
+    event.preventDefault();
+    step(event.key === 'PageDown' ? 1 : -1);
+  });
+  addEventListener('popstate', () => {
+    const y = targetFor(location.hash.slice(1) || 'hero');
+    if (y !== null) flyTo(y);
+  });
 
   // In-page links fly the camera to their stop
   document.addEventListener('click', (e) => {
     const a = (e.target as Element).closest?.('a[href^="#"]') as HTMLAnchorElement | null;
-    if (!a || a.classList.contains('skip-link')) return;
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.classList.contains('skip-link')) return;
     const id = decodeURIComponent(a.hash.slice(1));
     const y = targetFor(id);
     if (y === null) return;
@@ -971,10 +1059,94 @@ export function startJourney() {
       sink = post;
       layout();
       send(cameraZ(eased), 0);
-      if (launch) {
-        history.replaceState(null, '', '?tour');
-        flyTo(stops.find((s) => s.kind === 'panel')!.y);
-      }
+    },
+  };
+}
+
+/** Small screens keep native scrolling, with the same camera behind the content.
+ * Reserve sky-only passages at launch and on the approach to Earth. */
+export function startCompactJourney() {
+  const root = document.documentElement;
+  const lang = root.lang === 'ar' ? 'ar' : 'en';
+  const hero = document.getElementById('hero')!;
+  const city = document.getElementById('contact')!;
+  const skyline = city.querySelector<SVGSVGElement>('.skyline')!;
+  const words = city.querySelector<HTMLElement>('.contact')!;
+  const caption = document.getElementById('sky-view')!;
+  const sections = ['about', 'experience', 'projects', 'education'].map((id) => document.getElementById(id)!);
+  const legs = sections.map((section, i) => ({ id: section.id, first: i * 3 + 1, last: i * 3 + 3 }));
+  const lastStop = legs[legs.length - 1].last;
+  let post: (m: JourneyMessage) => void;
+  let route: number[], start: number, finish: number, focal: number;
+  let u = 0,
+    frame = 0,
+    last = 0,
+    previousZ = 0;
+
+  function routeAt(y: number) {
+    if (y < route[0]) return y / route[0];
+    if (y >= start) return lastStop + HOME_STAGES.length * clamp((y - start) / (finish - start));
+    const i = route.findLastIndex((at) => y >= at);
+    const progress = (y - route[i]) / ((route[i + 1] ?? start) - route[i]);
+    const next = legs[i + 1]?.first ?? lastStop;
+    return legs[i].first + (next - legs[i].first) * progress;
+  }
+
+  function skyLabel(end: number) {
+    if (u < 0.18 || (u > 0.9 && u < lastStop + 0.5) || end > 0.25) return '';
+    if (u < 0.3) return CAPTIONS[lang].genesis;
+    if (u < 0.62) return CAPTIONS[lang].dawn;
+    if (u < 1) return CAPTIONS[lang].about;
+    if (u < lastStop + 1.5) return CAPTIONS[lang].milkyway;
+    if (u < lastStop + 2.5) return CAPTIONS[lang].sun;
+    return EARTH_CAPTIONS[lang][mainLook(daylight(now()))];
+  }
+
+  function draw(time: number) {
+    frame = 0;
+    const y = Math.max(0, scrollY);
+    const goal = routeAt(y);
+    const dt = clamp((time - last) / 1000, 0.001, 0.06);
+    last = time;
+    u = previousZ === 0 && y > route[0] ? goal : u + (goal - u) * (1 - Math.exp(-dt / 0.09));
+    if (Math.abs(goal - u) < 0.0005) u = goal;
+    const z = focal * STRIDE * (Math.min(u, lastStop + 1) + 0.15 * Math.max(0, u - lastStop - 1));
+    const end = clamp((y - finish) / innerHeight);
+    const r = skyline.getBoundingClientRect();
+    const box = skyline.viewBox.baseVal;
+    const horizonY =
+      r.bottom -
+      (box.height - Number(skyline.dataset.horizon)) * Math.max(r.width / box.width, r.height / box.height);
+    const textY = words.getBoundingClientRect().bottom;
+    hero.style.setProperty('--opening', String(1 - smooth(0.01, 0.19, u)));
+    city.style.setProperty('--descent', (1 - end).toFixed(3));
+    const label = skyLabel(end);
+    if (caption.textContent !== label) caption.textContent = label;
+    caption.hidden = !label;
+    post({ type: 'camera', u, z, speed: (z - previousZ) / dt, home: u - lastStop, end, horizonY, textY });
+    const moved = z !== previousZ;
+    previousZ = z;
+    if (goal !== u || moved) wake();
+  }
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  function layout() {
+    focal = Math.max(0.72 * innerWidth, 0.64 * innerHeight);
+    route = sections.map((s) => s.offsetTop - innerHeight * 0.68);
+    start = document.querySelector<HTMLElement>('.home-space')!.offsetTop - 0.25 * innerHeight;
+    finish = city.offsetTop - innerHeight;
+    post({ type: 'route', focal, stride: STRIDE * focal, cy: innerHeight * 0.5, legs });
+    wake();
+  }
+  return {
+    attach(sink: (m: JourneyMessage) => void) {
+      post = sink;
+      layout();
+      addEventListener('scroll', wake, { passive: true });
+      new ResizeObserver(layout).observe(document.body);
+      matchMedia(JOURNEY_QUERY).addEventListener('change', () => location.reload());
+      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => location.reload());
     },
   };
 }
