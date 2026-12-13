@@ -4,9 +4,9 @@
 > <https://ezzohamdan.github.io/> (English) and <https://ezzohamdan.github.io/ar/> (Arabic).
 > **How to read it:** cheat sheet → §1 build and deploy flow → §2 code map → §3 how the sky works →
 > §4 change recipes → §5 failure messages → §6 sharp edges → §7 decisions.
-> **Reflects code as of 2026-11-13** (`main`, with the `even-scroll` work: an even glide through
-> every stop, a longer beginning with a passage through nebula gas, the blast imploding on the way
-> back, a lighter blast for Safari, the footer laid over the city, and a photographed Earth, §3b).
+> **December 2026 redesign.** Both languages open on a [moonlit landscape](docs/moonrise.md).
+> Scroll to browse the portfolio or use **Galaxy tour** on a large screen to fly through it.
+> The waveform button starts a locally synthesized ambient chord. Sound is off on every page load.
 
 **What must not break:**
 
@@ -25,25 +25,25 @@
 | Production build to `dist/` | `npm run build` |
 | Check the build (links, JSON-LD, hreflang, language rule, drafts) | `npm run check` |
 | Preview the production build | `npm run preview`, then stop it with `npx astro preview stop` |
+| Launch the optional tour | <http://localhost:4321/?tour=start> or <http://localhost:4321/ar/?tour=start> |
 | See Amman at another hour (§3c) | Add `?at=HH:MM` (Amman time), e.g. <http://localhost:4321/?at=21:00> |
 | See Amman in any weather (§3d) | Add `?weather=` (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `storm`, `snow`, `dust`, optionally `,windy`), e.g. <http://localhost:4321/?weather=snow&at=21:00> |
 
 **Limits:**
 
-- **JavaScript:** about 10 KB gzipped on first load (the sky's page side and the journey
-  choreography). The sky worker, including the 5,044-star catalog (every naked-eye star, to
+- **JavaScript.** The first load handles navigation, sound and sky controls. The sky worker, including the 5,044-star catalog (every naked-eye star, to
   magnitude 6), the planet ephemeris, the land map and both renderers, is about 58 KB gzipped and
   loads after the page has painted. Everything else is HTML and CSS.
 - **The galaxy journey** needs a window at least 900 × 560 px with motion allowed
-  (`journey.ts::JOURNEY_QUERY`); everything else gets the dome.
+  (`journey.ts::JOURNEY_QUERY`); the dome is the default on every device.
 - **The Earth's photographs** (`src/assets/earth/`, about 350 KB) are fetched only in the galaxy
   journey, once the reader is past the first title; until then, and if they fail, the globe is
   the drawn map.
 - **Fonts:** fetched from Fontsource at build time, so a build needs network access.
 - **Hosting:** GitHub Pages serves static files only; there is no server code anywhere.
-- **One outside service:** Amman's weather comes from Open-Meteo, fetched by the visitor's browser
-  (§3d). It is the site's only request to a third party, at most twice a day per visitor, so the
-  visitor's IP address reaches Open-Meteo. If it fails, the scene simply has no weather.
+- **Outside services.** The browser requests Amman weather from Open-Meteo (§3d) at most
+  twice a day per visitor. If it fails, the scene simply has no weather. The base layout also
+  loads Microsoft Clarity for analytics. The artwork, audio and fonts need no external services at runtime.
 
 ## 1. Build and deploy flow
 
@@ -91,6 +91,8 @@ nothing deploys from a feature branch.
 | `llms.txt` / `llms-full.txt` text | [`src/lib/llms.ts`](src/lib/llms.ts) |
 | Profile page (used by both languages) | [`src/components/ProfilePage.astro`](src/components/ProfilePage.astro) |
 | `<head>`: meta, Open Graph, hreflang, fonts | [`src/layouts/Base.astro`](src/layouts/Base.astro) |
+| Opening scene and its styles | [Hero.astro](src/components/Hero.astro), [hero.css](src/styles/hero.css) |
+| Navigation and sound | [Header.astro](src/components/Header.astro), [header.css](src/styles/header.css), [sound.ts](src/scripts/sound.ts) |
 | Sky: page side (picks the dome or the journey, scroll, section anchors, captions, star names, wishes) | [`src/components/Sky.astro`](src/components/Sky.astro) |
 | Sky, the dome: atmosphere colors, drawing, twinkle, scroll dimming, shooting-star rate, wishes | [`src/scripts/sky/renderer.ts`](src/scripts/sky/renderer.ts) (runs in [`worker.ts`](src/scripts/sky/worker.ts)) |
 | Galaxy journey, page side: stops, scroll track, plane choreography, the camera, nav and focus | [`src/scripts/journey.ts`](src/scripts/journey.ts) |
@@ -120,11 +122,14 @@ The sky has two modes, chosen once per page load:
 
 | Mode | Where | Section |
 | --- | --- | --- |
-| **The galaxy journey:** scrolling flies forward through space, past real galaxies, with the content on planes along the route | Profile pages on windows at least 900 × 560 px with motion allowed | §3b |
-| **The dome:** the real sky over Amman, turning with scroll | Phones, short windows, reduced motion, article pages | §3a |
+| **The galaxy journey:** scrolling flies forward through space, past real galaxies, with the content on planes along the route | Profile pages with `?tour` or `?tour=start` on windows at least 900 × 560 px with motion allowed | §3b |
+| **The dome:** the real sky over Amman, turning with scroll | Default on all pages, always used for small screens and reduced motion | §3a |
 
 The inline script in `Base.astro` sets `html.journey` before first paint when the profile page
-qualifies; `Sky.astro` reads that class and tells the worker which renderer to build.
+qualifies and a tour was requested. `Sky.astro` reads that class and tells the worker which renderer to build.
+The launch link uses `?tour=start` to fly from the beginning to the first About panel. It replaces
+the query with `?tour` so reloading resumes the tour. Section links aim for the first content panel.
+**Exit tour** returns to the standard page in the current language.
 
 ### 3a. The dome
 
@@ -145,7 +150,7 @@ sky's brightness and the shooting-star rate. Clicking empty sky makes a wish.
 
 | Section | Shot (`renderer.ts::SHOTS`) | Caption |
 | --- | --- | --- |
-| `hero` | Straight up, the whole dome (lens 1, stereographic) | The hero caption: "The sky over Amman right now, 21:18" |
+| `hero` | The illustration covers the dome. Clicking empty space sends a meteor across the scene | The local sky caption appears in About |
 | `about` | Tilted toward the south | Overhead or south: the nearest named star |
 | `experience` | The southern sky | "Looking south: …" |
 | `projects` | East, where new stars rise | The brightest planet in view, if any |
@@ -192,9 +197,8 @@ is DOM text in `Sky.astro`.
 > **Calm** (article pages, `<Base calmSky>`): a still overhead sky in a fixed midnight color, half
 > brightness, rare shooting stars and no wishes.
 
-**Text on the dome:** content blocks curve away and fade at the top and bottom of the screen and
-are flat through the middle, where they are read (`global.css`, `dome-curve`, CSS scroll-driven,
-written in longhand like the other scroll-driven rules).
+**Text on the dome.** A translucent layer behind the content dims stars while reading. The text stays
+in normal document flow. The hero has a separate scroll effect in `hero.css` when motion is enabled.
 
 **Tunables** (`src/scripts/sky/renderer.ts` unless noted): shots are the `SHOTS` table; the
 atmosphere colors are the `ATMOSPHERE` table; brightness is the `dim` line in `render`; the
@@ -209,7 +213,7 @@ rolls, no zoom. That is the point of this mode. In the dome, a fast scroll swung
 five directions and zoom levels, which read as disorganized; here a fast scroll is just faster
 flight.
 
-Every `[data-stop]` element in `ProfilePage.astro` is a **stop**: the hero, each section title
+Every `[data-stop]` element in `Hero.astro` and `ProfilePage.astro` is a **stop**: the hero, each section title
 (`data-stop="title"`) and each block of content (`data-stop="panel"`). Stops are fixed to the
 screen and moved with CSS 3D transforms; the sections stay in the document only as the scroll
 track, so anchors, the header highlight, search engines and screen readers see the normal page.
@@ -220,7 +224,7 @@ this rule for the beginning; see below):
 | --- | --- | --- |
 | **Arrive** (from 4 focal lengths away) | A content stop's parts are fixed in space beside the route (below); perspective alone grows them and carries them outward to their sides, and cards "render" in from top to bottom. Titles come straight down the middle and assemble from points of starlight. | Glides forward one `STRIDE` |
 | **At the stop** | Flat and crisp: the card on the stop's side, turned 10° toward the route, the visuals on the other side. Nothing else is visible. Titles are flat and centered. Within `SETTLED` (5% of the way in or out) it counts as settled: clickable, no mask, letters at rest | Slows to half its average speed (`EVEN`), the text to a quarter (`TEXT_EVEN`); neither ever stops |
-| **Depart** | The parts pass out of view on their sides, nearest first, as the camera goes on. Titles rise overhead; the hero sinks away below and tilts like the ground at takeoff, over a longer first leg (`WEIGHT.hero`) | Moves on |
+| **Depart** | The parts pass out of view on their sides, nearest first, as the camera goes on. Titles rise overhead; the landscape grows and fades away, over a longer first leg (`WEIGHT.hero`) | Moves on |
 
 The galaxies come **farthest first**, so the whole flight is a return to Earth (owner's request):
 
@@ -240,8 +244,8 @@ Earth, which counts down on a log scale between places (`journey.ts::distanceAt`
 millions of light-years down to km in `formatDistance`), slowest at each stop.
 
 **The beginning** (`sky/genesis.ts::GENESIS`, `sky/journey.ts::drawGenesis` and `drawDust`,
-`sky/nebula.ts`, owner's request, 2026-11-07). The hero is the void, pitch black, and the first
-leg, from the hero to the "In short" title, tells how it all started. That leg is about 2.8
+`sky/nebula.ts`, owner's request, 2026-11-07). The canvas starts black behind the landscape. The first
+leg, from the hero to the "About me" title, tells how it all started. That leg is about 2.8
 screens of scroll (`WEIGHT.hero`), so 0.1 below is a little over a quarter of a screen; positions
 along the route in stops:
 
@@ -267,7 +271,7 @@ u  0 ─ 0.031 ── 0.157 ─ 0.175 ──── 0.279 ──── 0.554 ─�
 ```mermaid
 %%{init: {'themeVariables': {'fontFamily': 'ui-monospace, SFMono-Regular, Menlo, monospace', 'lineColor': '#8b949e'}}}%%
 flowchart LR
-  hero([hero in the void]) --> light[first light swells, hero departs]
+  hero([moonrise]) --> light[first light swells, hero departs]
   light --> point((the light alone))
   point --> blast[blast: flash, shell, sparks, afterglow]
   blast --> dust[gas: cosmic dawn, no galaxies]
@@ -303,18 +307,10 @@ the hero departs faster than any other stop.
 > skips it (`intact`, by camera speed). The light is
 > drawn where the camera looks (`cx`, `cy`), so it lines up with the title that follows. Nothing
 > else is drawn in the void: no stars, no shooting stars, and clicks make no wishes there. The
-> journey has no hero caption (`.journey .sky-caption`); "The sky over Amman right now" belongs
-> to the dome. The page is black from its first paint (`.journey body`), and so are the header's
-> glass and the browser's theme color (`Base.astro`'s inline script): before, the midnight blue
-> showed for most of a second until the sky's first frame, and the header stayed blue over the
-> void.
+> tour has no local sky caption. Only the dome shows the sky over Amman in About.
 
-**The scroll cue** (`#scroll-cue`, owner's request). The first screen otherwise looks like a
-static page, so the hero ends with "Scroll to begin the journey" beside a line that a point of
-light falls down. It is part of the hero block, not fixed to the screen: fixed, it ran into the
-hero's stats on short windows, and inside the block it shrinks with the hero to fit. It fades out
-as the hero starts to leave (`journey.ts::cue`) and returns at the top. The dome never shows
-it; there the page scrolls like any other.
+**The scroll cue** (`#scroll-cue`) links to About. In the tour it fades as the camera
+leaves the landscape and returns at the top (`journey.ts::cue`).
 
 **Stops as places in space** (`journey.ts::placeParts`, owner's request). A content stop is a
 see-through frame whose `[data-part]`s are fixed at points beside the route, given in
@@ -322,7 +318,7 @@ see-through frame whose `[data-part]`s are fixed at points beside the route, giv
 viewport heights, extra depth in focal lengths). The card goes on the stop's side; visuals go on
 the other side, farther away, so they move with real parallax: each organization's logo on a
 planet in its brand color (`BRAND`) ringed by a full orbit, the House of Wisdom diagram, the
-certificates, and four "In short" facts floating on their own (the other facts are hidden in the
+certificates, and four About facts grouped in a single column (the other facts are hidden in the
 journey but stay in the page). Roles show two highlights per group until "Show all highlights"
 (`.more`). The mouse leans the camera a little (`lean` message), so near parts shift more than
 far ones and the sky leans the same way. Cards lift a little on hover. Only visuals bob; text
@@ -438,8 +434,7 @@ galaxy's look is its branch in `galaxies.ts::paintGalaxy`.
 ### 3c. Amman at its real time of day
 
 The last scene (`#contact`) shows Amman as it is right now (owner's request, 2026-11-07): night,
-dawn, day or dusk, from the Sun's real height there. Both modes do it. Only the dome's hero
-(phones) keeps showing "tonight at 21:00" in daylight; the journey's hero is the void.
+dawn, day or dusk, from the Sun's real height there. Both modes do it. The About caption in the dome uses tonight’s sky during daylight.
 
 `astro.ts::daylight(ms)` turns the Sun's altitude into four weights that sum to 1, so the scene
 drifts from one look to the next over an hour or so, as the real light does, instead of switching
@@ -490,7 +485,7 @@ Read it as: one clock and one set of weights drive the sky, the city and the cap
 never disagree about the hour. Nothing picks a look from the clock's hour directly.
 
 **Preview any hour** with `?at=HH:MM` (Amman time, today), e.g.
-<http://localhost:4321/?at=21:00>. The whole page follows it, hero caption included. The worker has
+<http://localhost:4321/?at=21:00>. The whole page follows it, About caption included. The worker has
 no address of its own; the page passes it the clock's offset at init (`setClockOffset`).
 
 ### 3d. Amman's weather
@@ -796,8 +791,7 @@ if the spelling differs (it's "Shedar", not "Schedar").
   read at about 2:1 on the pale planet and about 6:1 on the dark one (`.moon.deep`). It sits by
   the degree card, which it belongs to, not by the certifications.
 - **The page speaks in the first person; the metadata in the third** (2026-11-07, owner's
-  request: "as if it's me"). The hero's opening is `person.intro` ("I'm an AI engineer…"), like
-  the rest of the page. `person.summary` stays "Ezzaldeen Hamdan is…" on purpose, because it is the
+  request: "as if it's me"). The hero uses `person.tagline` and About includes the longer `person.intro`. `person.summary` stays "Ezzaldeen Hamdan is…" on purpose, because it is the
   sentence search engines and AI assistants quote (JSON-LD `description`, `llms.txt`), and a
   first-person "I" means nothing out of context. Change a fact in both.
 - **The Arabic name is written joined: عزالدين حمدان** (2026-11-07, owner's choice), not the more

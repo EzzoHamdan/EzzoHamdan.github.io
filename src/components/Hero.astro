@@ -1,0 +1,80 @@
+---
+import moonrise from '../assets/moonrise.webp';
+import { person, site, type Lang } from '../data/profile';
+import { ui } from '../lib/i18n';
+import Icon from './Icon.astro';
+import '../styles/hero.css';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = ui[lang];
+---
+
+<section id="hero" aria-labelledby="hero-name">
+  <div class="hero" data-stop="hero">
+    <div class="landscape" aria-hidden="true">
+      <img src={moonrise.src} width={moonrise.width} height={moonrise.height} fetchpriority="high" alt="" />
+      <div class="stardust"></div>
+    </div>
+    <div class="hero-copy">
+      <p class="hero-role">
+        <span>{person.role[lang]}</span>
+        <span><Icon name="pin" />{person.location[lang]}</span>
+      </p>
+      <h1 class="hero-name" id="hero-name">
+        {person.givenName[lang]} <span>{person.familyName[lang]}</span>
+      </h1>
+      <p class="hero-lede">{person.tagline[lang]}</p>
+      <div class="hero-actions">
+        <a class="btn" href="#projects">{s.projectsLink}<Icon name="arrow" /></a>
+        <a class="btn secondary" href={site.cv} title={lang === 'ar' ? 'السيرة الذاتية بالإنجليزية' : undefined} download hreflang="en" type="application/pdf">
+          {s.downloadCv}<Icon name="download" />
+        </a>
+      </div>
+    </div>
+    <div class="hero-base">
+      <div class="socials">
+        <a href={site.links.github} rel="me noopener" target="_blank" aria-label={s.contact.github}><Icon name="github" /></a>
+        <a href={site.links.linkedin} rel="me noopener" target="_blank" aria-label={s.contact.linkedin}><Icon name="linkedin" /></a>
+        <a href={`mailto:${site.email}`} aria-label={s.contact.email}><Icon name="mail" /></a>
+      </div>
+      <a class="scroll-cue" id="scroll-cue" href="#about">
+        <span class="mouse" aria-hidden="true"></span>{s.scrollCue}
+      </a>
+      <a class="tour-start" href="?tour=start"><Icon name="orbit" />{s.tour}</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  const dust = document.querySelector<HTMLElement>('.stardust')!;
+  const hero = document.querySelector<HTMLElement>('.hero')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const stars = document.createDocumentFragment();
+  for (let i = 0; i < (innerWidth < 760 ? 50 : 90); i++) {
+    const star = document.createElement('i');
+    star.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 74}%;animation-delay:-${Math.random() * 5}s;animation-duration:${3 + Math.random() * 5}s`;
+    stars.append(star);
+  }
+  dust.append(stars);
+  new IntersectionObserver(([entry]) => {
+    hero.classList.toggle('in-view', entry.isIntersecting);
+  }).observe(hero);
+  hero.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || reduced.matches) return;
+    dust.style.translate = `${(e.clientX / innerWidth - .5) * 30}px ${(e.clientY / innerHeight - .5) * 24}px`;
+  });
+  hero.addEventListener('pointerleave', () => dust.style.translate = '');
+  hero.addEventListener('click', (e) => {
+    if (reduced.matches || (e.target as Element).closest('a, .hero-copy')) return;
+    const trail = document.createElement('span');
+    trail.className = 'meteor';
+    trail.style.left = `${e.clientX}px`;
+    trail.style.top = `${e.clientY - hero.getBoundingClientRect().top}px`;
+    hero.append(trail);
+    trail.addEventListener('animationend', () => trail.remove());
+  });
+</script>

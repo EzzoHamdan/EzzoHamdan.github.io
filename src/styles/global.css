@@ -1,20 +1,16 @@
-/* ──────────────────────────────────────
-   Tokens: the sky over Amman.
-   One accent (brass, like an astrolabe); everything else is night and starlight.
-   Contrast on Midnight: Starlight 16.7:1, Haze 7.9:1, Brass 8.2:1, Dawn 9.4:1.
-   ────────────────────────────────────── */
+/* The sky over Amman */
 :root {
-  --midnight: #070b1a;
+  --midnight: #030611;
   --indigo: #1a2250;
-  --starlight: #e9edf8;
-  --haze: #9aa4c4;
-  --brass: #c9a15b;
+  --starlight: #f5f8ff;
+  --haze: #b1bed5;
+  --moonlight: #93bcff;
   --dawn: #f0a35e;
   --ground: #04060d;
   --rule: rgba(233, 237, 248, 0.12);
 
   --font-heading: var(--font-display);
-  --font-body: var(--font-text);
+  --font-body: var(--font-display);
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --step-0: 1rem;
@@ -26,15 +22,17 @@
   --tiny: 0.8125rem;
 
   --measure: 64ch;
-  --container: 1120px;
+  --container: 1220px;
+  --edge: max(5.8vw, (100vw - 1580px) / 2);
   --gutter: clamp(1rem, 5vw, 3rem);
-  --section: clamp(5rem, 13vh, 8.5rem);
+  --section: clamp(4rem, 8vh, 6rem);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
 
 :root:lang(ar) {
   --font-heading: var(--font-kufi);
+  --font-body: var(--font-text);
   --step-4: clamp(2.75rem, 8vw, 5.75rem);
 }
 
@@ -57,12 +55,13 @@ html {
 
 body {
   font-family: var(--font-body);
-  font-weight: 300;
+  font-weight: 400;
   font-size: var(--step-0);
   line-height: 1.7;
   color: var(--starlight);
   background: var(--midnight);
   overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
 }
 
 :lang(ar) body {
@@ -80,7 +79,7 @@ body::before {
 }
 
 ::selection {
-  background: var(--brass);
+  background: var(--moonlight);
   color: var(--midnight);
 }
 
@@ -125,7 +124,7 @@ strong {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brass);
+  outline: 2px solid var(--moonlight);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -137,7 +136,7 @@ strong {
   z-index: 2000;
   padding: 0.6rem 1rem;
   background: var(--midnight);
-  border: 1px solid var(--brass);
+  border: 1px solid var(--moonlight);
   border-radius: 6px;
 }
 
@@ -160,6 +159,7 @@ section {
 section h2 {
   font-size: var(--step-3);
   margin-bottom: 2.75rem;
+  font-weight: 550;
 }
 
 .mono {
@@ -190,7 +190,7 @@ section h2 {
   font-size: var(--tiny);
   line-height: 1.4;
   background: rgba(7, 11, 26, 0.92);
-  border: 1px solid rgba(201, 161, 91, 0.5);
+  border: 1px solid rgba(147, 188, 255, 0.5);
   border-radius: 6px;
   pointer-events: none;
 }
@@ -200,7 +200,7 @@ section h2 {
 }
 
 .star-label strong {
-  color: var(--brass);
+  color: var(--moonlight);
   font-size: var(--small);
 }
 
@@ -214,6 +214,7 @@ section h2 {
   inset-inline-end: var(--gutter);
   bottom: 1.25rem;
   z-index: 40;
+  pointer-events: none;
   padding: 0.4rem 0.75rem;
   border-radius: 6px;
   background: rgba(7, 11, 26, 0.62);
@@ -228,9 +229,23 @@ section h2 {
   height: 6px;
   margin-inline-end: 0.5rem;
   border-radius: 50%;
-  background: var(--brass);
-  box-shadow: 0 0 8px var(--brass);
+  background: var(--moonlight);
+  box-shadow: 0 0 8px var(--moonlight);
   vertical-align: middle;
+}
+
+/* Keep direction labels in the margin, clear of articles and project links. */
+:root:not(.journey) .sky-view:not(.home) {
+  writing-mode: vertical-rl;
+  inset-inline-end: auto;
+  right: .25rem;
+  left: auto;
+  background: transparent;
+}
+
+:root:lang(ar):not(.journey) .sky-view:not(.home) {
+  left: .25rem;
+  right: auto;
 }
 
 .sky-view[hidden] {
@@ -249,149 +264,12 @@ section h2 {
   display: none;
 }
 
-/* ──────────────────────────────────────
-   Header
-   ────────────────────────────────────── */
-.site-header {
-  position: fixed;
-  inset-inline: 0;
-  top: 0;
-  z-index: 1000;
-}
-
-.site-header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(7, 11, 26, 0.88);
-  border-bottom: 1px solid var(--rule);
-  z-index: -1;
-}
-
-.header-inner {
-  max-width: var(--container);
-  margin-inline: auto;
-  padding: 1rem var(--gutter);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.brand {
-  font-family: var(--font-heading);
-  font-size: 1.1rem;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.site-nav {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.9rem, 2.5vw, 2rem);
-  flex-wrap: wrap;
-}
-
-.nav-link {
-  font-size: var(--small);
-  color: var(--haze);
-  padding-block: 0.25rem;
-  border-bottom: 1px solid transparent;
-  transition: color 0.25s, border-color 0.25s;
-}
-
-.nav-link:hover,
-.nav-link[aria-current] {
-  color: var(--starlight);
-  border-bottom-color: var(--brass);
-}
-
-.lang-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: var(--small);
-  color: var(--brass);
-}
-
-.lang-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.lang-link svg {
-  width: 15px;
-  height: 15px;
-}
-
-/* ──────────────────────────────────────
-   Hero
-   ────────────────────────────────────── */
-#hero {
-  min-height: 100svh;
-  display: grid;
-  align-items: center;
-  padding-block: 8rem 6rem;
-}
-
-.hero-name {
-  font-size: var(--step-4);
-  letter-spacing: -0.01em;
-  margin-bottom: 1.25rem;
-  text-shadow: 0 0 40px rgba(7, 11, 26, 0.9);
-}
-
-:lang(ar) .hero-name {
-  letter-spacing: 0;
-}
-
-.hero-role {
-  font-size: var(--step-2);
-  color: var(--brass);
-  margin-bottom: 1.5rem;
-}
-
-.hero-lede {
-  max-width: var(--measure);
-  font-size: var(--step-1);
-  color: var(--haze);
-  margin-bottom: 2.5rem;
-}
-
-/* Body text is justified, every line the same width (owner's request), with hyphenation so the
-   evened-out lines don't open wide gaps: paragraphs, list items and the facts, on the profile and
-   in articles. A line that doesn't wrap is unaffected. Not on phones: a column that narrow
-   justified into gaps and three hyphenated words in one paragraph. Anything aligned on purpose
-   (titles, dates, captions) has a more specific rule and keeps it */
+/* Justify long-form copy on wide screens only. Narrow columns need a ragged edge. */
 @media (min-width: 700px) {
-  main :is(p, li, dd) {
+  :where(.about-text, .article) p, .bullets li, .project-desc, .role-summary, .cert-note {
     text-align: justify;
     hyphens: auto;
   }
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.75rem;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.75rem 1.4rem;
-  font-weight: 500;
-  font-size: var(--small);
-  color: var(--midnight);
-  background: var(--brass);
-  border-radius: 6px;
-  transition: background 0.25s;
-}
-
-.btn:hover {
-  background: #d9b678;
 }
 
 .text-link {
@@ -406,10 +284,9 @@ section h2 {
 }
 
 .text-link:hover {
-  border-bottom-color: var(--brass);
+  border-bottom-color: var(--moonlight);
 }
 
-.btn svg,
 .text-link svg {
   width: 16px;
   height: 16px;
@@ -418,13 +295,14 @@ section h2 {
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 4.5rem;
-  border-top: 1px solid var(--rule);
-  max-width: 900px;
+  margin-bottom: 3.5rem;
+  border-block: 1px solid var(--rule);
+  padding-block: 1.5rem;
 }
 
 .stats li {
-  padding: 1.25rem 1.5rem 0 0;
+  padding-inline-end: 1.5rem;
+  text-align: start;
 }
 
 .stats li + li {
@@ -436,7 +314,8 @@ section h2 {
   display: block;
   font-family: var(--font-heading);
   font-size: var(--step-2);
-  font-weight: 400;
+  color: var(--moonlight);
+  font-weight: 550;
 }
 
 .stats span {
@@ -447,14 +326,12 @@ section h2 {
 }
 
 .sky-caption {
-  position: absolute;
-  inset-inline-end: var(--gutter);
-  bottom: 1.75rem;
+  margin-top: 2rem;
   display: grid;
-  justify-items: end;
+  justify-items: start;
   font-size: var(--tiny);
   color: var(--haze);
-  text-align: end;
+  text-align: start;
 }
 
 .sky-caption span:first-child::before {
@@ -464,31 +341,13 @@ section h2 {
   height: 6px;
   margin-inline-end: 0.5rem;
   border-radius: 50%;
-  background: var(--brass);
-  box-shadow: 0 0 8px var(--brass);
+  background: var(--moonlight);
+  box-shadow: 0 0 8px var(--moonlight);
   vertical-align: middle;
 }
 
 .sky-caption[hidden] {
   display: none;
-}
-
-/* The single orchestrated moment: the hero settles in once */
-@media (prefers-reduced-motion: no-preference) {
-  .hero > * {
-    animation: settle 1.1s var(--ease) both;
-  }
-  .hero > :nth-child(2) { animation-delay: 0.12s; }
-  .hero > :nth-child(3) { animation-delay: 0.22s; }
-  .hero > :nth-child(4) { animation-delay: 0.32s; }
-  .hero > :nth-child(5) { animation-delay: 0.45s; }
-}
-
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
 }
 
 /* ──────────────────────────────────────
@@ -503,7 +362,7 @@ section h2 {
 
 .about-text p {
   max-width: var(--measure);
-  color: var(--haze);
+  color: #c9d4e9;
   font-size: 1.0625rem;
 }
 
@@ -529,7 +388,7 @@ section h2 {
 }
 
 .facts a {
-  color: var(--brass);
+  color: var(--moonlight);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -550,7 +409,7 @@ section h2 {
   bottom: 0.6rem;
   inset-inline-start: calc(10rem + 1.25rem);
   width: 1px;
-  background: linear-gradient(var(--brass), rgba(201, 161, 91, 0.15));
+  background: linear-gradient(var(--moonlight), rgba(147, 188, 255, 0.15));
   transform-origin: top;
 }
 
@@ -573,9 +432,9 @@ section h2 {
   width: 13px;
   height: 13px;
   margin-top: 0.45rem;
-  background: var(--brass);
+  background: var(--moonlight);
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  filter: drop-shadow(0 0 6px rgba(201, 161, 91, 0.9));
+  filter: drop-shadow(0 0 6px rgba(147, 188, 255, 0.9));
 }
 
 .role:first-child .role-star {
@@ -590,7 +449,7 @@ section h2 {
 }
 
 .role-org {
-  color: var(--brass);
+  color: var(--moonlight);
   font-size: var(--small);
   margin-top: 0.2rem;
 }
@@ -598,7 +457,7 @@ section h2 {
 .role-summary,
 .bullets li {
   color: var(--haze);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   max-width: var(--measure);
 }
 
@@ -634,13 +493,13 @@ section h2 {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--brass);
+  background: var(--moonlight);
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
+  gap: .4rem;
   margin-top: 1.1rem;
   font-size: var(--tiny);
   color: var(--haze);
@@ -650,6 +509,10 @@ section h2 {
   font-family: var(--font-code);
   font-size: 0.75rem;
   letter-spacing: 0.01em;
+  padding: .18rem .58rem;
+  border-radius: 5px;
+  background: #8ab4ff14;
+  color: #c6dafa;
 }
 
 :lang(ar) .tags li {
@@ -663,12 +526,19 @@ section h2 {
 .projects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(2rem, 5vw, 4rem);
+  gap: 1.5rem;
 }
 
 .project {
-  padding-block: 2rem;
-  border-top: 1px solid var(--rule);
+  padding: clamp(1.4rem, 3vw, 2.4rem);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: linear-gradient(140deg, #121d38e0, #050919eb 82%);
+  transition: border-color 200ms;
+}
+
+.project:hover, .project:focus-within {
+  border-color: #94b9ff70;
 }
 
 /* Pairs only matter to the galaxy journey; in the page's flow the grid sees the projects */
@@ -683,16 +553,15 @@ section h2 {
   gap: 2rem 4rem;
   align-items: center;
   padding: clamp(1.5rem, 4vw, 2.75rem);
-  margin-bottom: 1.5rem;
-  border: 1px solid rgba(201, 161, 91, 0.35);
-  border-radius: 10px;
-  background: rgba(7, 11, 26, 0.72);
+  border-color: #82afff5e;
+  background: radial-gradient(ellipse at 76% 98%, #35499863, transparent 64%), #070f23e8;
 }
 
 .project-context {
-  font-size: var(--tiny);
-  color: var(--brass);
-  margin-bottom: 0.4rem;
+  font-size: var(--small);
+  color: var(--moonlight);
+  font-weight: 550;
+  margin-bottom: .75rem;
 }
 
 .project h3 {
@@ -713,7 +582,7 @@ section h2 {
 .project-desc {
   margin-top: 0.75rem;
   color: var(--haze);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   max-width: var(--measure);
 }
 
@@ -734,7 +603,7 @@ section h2 {
 }
 
 .project-links a:hover {
-  border-bottom-color: var(--brass);
+  border-bottom-color: var(--moonlight);
 }
 
 .project-links svg {
@@ -748,7 +617,7 @@ section h2 {
 }
 
 .council .ray {
-  stroke: rgba(201, 161, 91, 0.45);
+  stroke: url(#council-gradient);
   stroke-width: 1.2;
   fill: none;
 }
@@ -771,16 +640,16 @@ section h2 {
 
 .council rect[rx='13'] {
   fill: rgba(7, 11, 26, 0.95);
-  stroke: rgba(201, 161, 91, 0.45);
+  stroke: rgba(147, 188, 255, 0.45);
 }
 
 .council rect[rx='5'] {
-  fill: rgba(201, 161, 91, 0.35);
+  fill: rgba(147, 188, 255, 0.35);
 }
 
 .council circle {
-  fill: rgba(201, 161, 91, 0.15);
-  stroke: var(--brass);
+  fill: rgba(147, 188, 255, 0.15);
+  stroke: var(--moonlight);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1270,7 +1139,7 @@ section h2 {
 }
 
 .article-back:hover {
-  color: var(--brass);
+  color: var(--moonlight);
 }
 
 .article h1 {
@@ -1303,7 +1172,7 @@ section h2 {
 }
 
 .prose a {
-  color: var(--brass);
+  color: var(--moonlight);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1324,7 +1193,7 @@ section h2 {
 }
 
 .prose li::marker {
-  color: var(--brass);
+  color: var(--moonlight);
 }
 
 .prose code {
@@ -1367,14 +1236,6 @@ section h2 {
    shorthand, which browsers reject, dropping the whole rule.
    ────────────────────────────────────── */
 @supports (animation-timeline: scroll()) {
-  .site-header::before {
-    animation-name: header-in;
-    animation-timing-function: linear;
-    animation-fill-mode: both;
-    animation-timeline: scroll(root);
-    animation-range: 0 120px;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     /* The constellation line draws itself as the timeline scrolls past */
     .constellation::before {
@@ -1385,49 +1246,6 @@ section h2 {
       animation-range: entry 10% cover 60%;
     }
   }
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* Content curves along the dome: tilted and faint at the screen's edges, flat and solid in
-       the middle where it is read. The hero has its own entrance and is left out, and the galaxy
-       journey moves content its own way. */
-    :root:not(.journey) main > section:not(#hero) :is(
-        h2,
-        .about-text p,
-        .facts > div,
-        .role,
-        .project,
-        .degree,
-        .certs > li,
-        .contact > *
-      ) {
-      animation-name: dome-curve;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: view();
-    }
-  }
-}
-
-@keyframes dome-curve {
-  0% {
-    transform: perspective(1200px) rotateX(-12deg) translateY(28px) scale(0.97);
-    opacity: 0.4;
-  }
-  25%,
-  75% {
-    transform: none;
-    opacity: 1;
-  }
-  100% {
-    transform: perspective(1200px) rotateX(12deg) translateY(-28px) scale(0.97);
-    opacity: 0.4;
-  }
-}
-
-@keyframes header-in {
-  from { opacity: 0; }
 }
 
 @keyframes draw {
@@ -1453,16 +1271,7 @@ section h2 {
   scroll-behavior: auto;
 }
 
-/* The journey opens in the void (sky/genesis.ts), so the page is black from its very first paint,
-   before the sky has drawn a frame (the midnight blue showed for a moment first), and the header's
-   glass is black like it */
-.journey body {
-  background: #000;
-}
-
-.journey .site-header::before {
-  background: rgba(0, 0, 0, 0.82);
-}
+.journey body { background: #000; }
 
 .journey main > section:not(#contact) {
   min-height: 0;
@@ -1488,20 +1297,13 @@ section h2 {
   pointer-events: auto;
 }
 
-/* The hero sits in the void (sky/genesis.ts): its name's halo is pure black there, invisible on
-   the void, still holding the words apart from the first light as it swells behind them */
-.journey .hero-name {
-  text-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
-}
-
 .journey [data-stop='hero'] {
-  width: min(var(--container), 100vw);
+  inset: 0;
+  height: 100vh;
   opacity: 1;
 }
 
-/* The journey's hero is the void before the beginning (sky/genesis.ts), not Amman's sky, so the
-   caption naming that sky (and its wishes) belongs to the dome only */
-.journey .sky-caption {
+.journey :is(.stats, .sky-caption, .intro) {
   display: none;
 }
 
@@ -1510,53 +1312,6 @@ section h2 {
    Hidden, not removed: the route is measured from where they are. */
 .journey:not(.has-route) :is(#contact, .site-footer) {
   visibility: hidden;
-}
-
-/* The hint that the page travels: a still label beside a line that a point of light falls down.
-   Only in the journey, where nothing else on the first screen says there is more. It closes the
-   hero block rather than sitting fixed on the screen: fixed, it ran into the hero's stats on
-   short screens, and inside the block it shrinks with the hero to fit. */
-.scroll-cue {
-  display: none;
-}
-
-.journey .hero > .scroll-cue {
-  display: block;
-  margin-top: 2.75rem;
-  pointer-events: none;
-  /* journey.ts drives this paragraph's opacity; the hero's entrance animation would override it */
-  animation: none;
-}
-
-.journey .scroll-cue span {
-  display: flex;
-  align-items: end;
-  gap: 0.75rem;
-  font-size: var(--tiny);
-  color: var(--haze);
-  /* Arrives after the hero has settled; journey.ts fades the paragraph out on the first scroll */
-  animation: settle 1.1s var(--ease) 1.3s both;
-}
-
-/* Layers: the falling light's head, its tail, then the line it falls down. The tail ends at the
-   head's centre, like the shooting stars in the sky behind. */
-.journey .scroll-cue span::before {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 40px;
-  background:
-    radial-gradient(closest-side, #fffaf0 30%, rgba(201, 161, 91, 0.9) 60%, transparent) 50% -8px / 7px 7px no-repeat,
-    linear-gradient(transparent, rgba(255, 226, 170, 0.9)) 50% -23px / 2px 18px no-repeat,
-    linear-gradient(rgba(154, 164, 196, 0.6), rgba(154, 164, 196, 0.12)) 50% 0 / 1px 100% no-repeat;
-  animation: cue-fall 2.8s cubic-bezier(0.45, 0, 0.55, 1) 2.4s infinite;
-}
-
-@keyframes cue-fall {
-  80%,
-  100% {
-    background-position: 50% 48px, 50% 34px, 50% 0;
-  }
 }
 
 /* Titles: written in starlight. Each glyph flies in from a scattered point of light as --a goes
@@ -1597,7 +1352,7 @@ section h2 {
   color: transparent;
   background:
     radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 0.8px, transparent 1.4px) var(--sx, 0) var(--sy, 0) / 37px 31px,
-    linear-gradient(to bottom, #f6f8ff 15%, var(--starlight) 55%, #dcc59a 100%);
+    linear-gradient(to bottom, #f6f8ff 15%, var(--starlight) 55%, #99c2ff 100%);
   -webkit-background-clip: text;
   background-clip: text;
   transform: translate3d(calc(var(--dx, 0px) * (1 - var(--t))), calc(var(--dy, 0px) * (1 - var(--t))), 0)
@@ -1615,7 +1370,7 @@ section h2 {
 /* Content stops are scenes. Each [data-stop='panel'] is a see-through frame over the screen, and
    its [data-part]s are placed in space by journey.ts::placeParts (transform, opacity, --r): cards
    on the stop's side of the route, visuals on the other, at different depths. Cards are dark glass
-   with brass corner marks; visuals are lighter things: logo planets, fact chips, the council
+   with blue corner marks; visuals are lighter things: logo planets, fact chips, the council
    diagram. Only visuals bob; text never moves on its own. --r reveals a card from top to bottom
    as it arrives ("rendering"). */
 .journey [data-stop='panel'] {
@@ -1666,7 +1421,7 @@ section h2 {
 }
 
 .journey [data-part='card']::before {
-  --mark: rgba(201, 161, 91, 0.6);
+  --mark: rgba(147, 188, 255, 0.6);
   content: '';
   position: absolute;
   inset: -1px;
@@ -1686,12 +1441,14 @@ section h2 {
 /* A card being read lifts a little toward the reader */
 .journey .is-settled [data-part='card']:hover {
   scale: 1.015;
-  border-color: rgba(201, 161, 91, 0.28);
+  border-color: rgba(147, 188, 255, 0.28);
 }
 
 .journey .about-text {
   width: min(540px, 40vw);
 }
+
+.journey .about-text .intro + p { margin-top: 0; }
 
 .journey .about-text p {
   font-size: 1.0625rem;
@@ -1707,14 +1464,14 @@ section h2 {
   font-weight: 600;
 }
 
-/* Highlights marked with small brass stars instead of dots */
+/* Highlights marked with small stars instead of dots */
 .journey [data-part='card'] .bullets li::before {
   content: '✦';
   top: 0.32em;
   width: auto;
   height: auto;
   background: none;
-  color: var(--brass);
+  color: var(--moonlight);
   font-size: 0.6rem;
   line-height: 1;
 }
@@ -1743,11 +1500,8 @@ section h2 {
 
 /* Logo planets: each organization's mark on a small lit planet in its own color, with a full ring
    that passes behind the planet and across its front */
-.moon {
-  display: none;
-}
 
-.journey .moon {
+.moon {
   position: relative;
   display: grid;
   place-items: center;
@@ -1757,7 +1511,7 @@ section h2 {
   isolation: isolate;
 }
 
-.journey .moon .planet {
+.moon .planet {
   position: relative;
   z-index: 1;
   display: grid;
@@ -1780,7 +1534,7 @@ section h2 {
 
 /* A logo drawn in gold line art (AAU) washes out on the pale planet (about 2:1 against white);
    on a deep midnight one it reads at about 6:1, in the site's own navy and brass */
-.journey .moon.deep .planet {
+.moon.deep .planet {
   background: radial-gradient(
     circle at 34% 28%,
     #3b4572 0%,
@@ -1794,34 +1548,34 @@ section h2 {
     0 0 54px 6px color-mix(in srgb, var(--brand, #8aa4ff) 38%, transparent);
 }
 
-.journey .moon .planet img {
+.moon .planet img {
   width: 64%;
   height: auto;
   max-height: 64%;
   object-fit: contain;
 }
 
-.journey .moon.wide .planet img {
+.moon.wide .planet img {
   width: 92%;
   max-height: 92%;
 }
 
-.journey .moon::before,
-.journey .moon::after {
+.moon::before,
+.moon::after {
   content: '';
   position: absolute;
   inset: 39% -12%;
-  border: 1.5px solid rgba(201, 161, 91, 0.62);
+  border: 1.5px solid rgba(147, 188, 255, 0.62);
   border-radius: 50%;
   rotate: -16deg;
   pointer-events: none;
 }
 
-.journey .moon::before {
+.moon::before {
   z-index: 0;
 }
 
-.journey .moon::after {
+.moon::after {
   z-index: 2;
   clip-path: inset(50% 0 0 0);
 }
@@ -1840,7 +1594,7 @@ section h2 {
 }
 
 /* Two highlights per group until the reader asks for all of them */
-.journey .role:not(.is-open) .extra {
+.interactive .role:not(.is-open) .extra {
   display: none;
 }
 
@@ -1848,65 +1602,53 @@ section h2 {
   display: none;
 }
 
-.journey .more {
+.interactive .more {
   display: inline-block;
   margin-top: 0.9rem;
   padding: 0;
   font: inherit;
   font-size: var(--small);
-  color: var(--brass);
+  color: var(--moonlight);
   background: none;
   border: 0;
-  border-bottom: 1px solid rgba(201, 161, 91, 0.35);
+  border-bottom: 1px solid rgba(147, 188, 255, 0.35);
   cursor: pointer;
 }
 
-.journey .more:hover {
-  border-bottom-color: var(--brass);
+.interactive .more:hover {
+  border-bottom-color: var(--moonlight);
 }
 
-/* In short: the story on a card; four facts float on their own (the rest are in the page and
-   shown elsewhere along the journey) */
+/* Keep the four facts together so their translated text never overlaps. */
 .journey .facts {
-  border-top: 0;
+  width: min(440px, 37vw);
+  border: 0;
+  display: grid;
+  gap: .8rem;
 }
 
-.journey .facts > div:not([data-part]) {
+.journey .facts > div:not(.tour-fact) {
   display: none;
 }
 
-.journey :is(.facts > [data-part], .certs > li) {
+.journey :is(.facts > div, .certs > li) {
   display: block;
-  padding: 0.75rem 1rem;
+  padding: .75rem 1rem;
   border: 1px solid rgba(233, 237, 248, 0.1);
   border-radius: 12px;
   background: rgba(9, 13, 30, 0.8);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-  transition: border-color 0.4s var(--ease);
-}
-
-.journey .facts > [data-part] {
-  width: min(330px, 25vw);
-  padding: 0.95rem 1.2rem;
-}
-
-.journey .facts > [data-part]:nth-child(3n + 1) { animation-delay: -1.5s; animation-duration: 11s; }
-.journey .facts > [data-part]:nth-child(3n + 2) { animation-delay: -4.5s; animation-duration: 9s; }
-.journey .facts > [data-part]:nth-child(3n) { animation-delay: -7.5s; animation-duration: 12s; }
-
-.journey .is-settled :is(.facts > [data-part], .certs > li):hover {
-  border-color: rgba(201, 161, 91, 0.45);
 }
 
 .journey .facts dt {
   font-size: var(--small);
-  color: var(--brass);
+  color: var(--moonlight);
   margin-bottom: 0.25rem;
 }
 
 .journey .facts dd {
-  font-size: 1.0625rem;
-  line-height: 1.5;
+  font-size: clamp(.85rem, 2vh, 1.05rem);
+  line-height: 1.45;
   color: var(--starlight);
 }
 
@@ -1982,27 +1724,26 @@ section h2 {
 }
 
 @media (max-width: 720px) {
-  .brand {
-    display: none;
-  }
-
-  .header-inner,
-  .site-nav {
-    justify-content: center;
-  }
-
   .stats {
+    border: none;
+    padding: 0;
+    margin-bottom: 2rem;
     grid-template-columns: minmax(0, 1fr);
   }
 
   .stats li,
   .stats li + li {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 40% 1fr;
+    gap: .75rem;
     padding-inline: 0;
     border-inline-start: 0;
     padding-block: 1rem;
     border-bottom: 1px solid var(--rule);
   }
 
+  .stats strong { font-size: 1.2rem; line-height: 1.3; }
   .constellation::before {
     inset-inline-start: 0.4rem;
   }
@@ -2033,15 +1774,9 @@ section h2 {
     gap: 0.1rem;
   }
 
+  .contact { text-align: center; }
   .sky-view {
     display: none;
-  }
-
-  .sky-caption {
-    position: static;
-    justify-items: start;
-    text-align: start;
-    margin: 2.5rem var(--gutter) 0;
   }
 }
 
@@ -2055,4 +1790,91 @@ section h2 {
   *::after {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Keep the marks in the margin on the continuous page. */
+:root:not(.journey) .role-mark {
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+}
+:root:not(.journey) .moon { width: 94px; margin-inline-start: .8rem; }
+:root:not(.journey) .role-when { grid-row: 1; }
+:root:not(.journey) .degree-stop { grid-template-columns: 12.5rem 1fr; }
+@media (max-width: 720px) {
+  :root:not(.journey) .role-mark { display: contents; }
+  :root:not(.journey) .moon { display: none; }
+  :root:not(.journey) .degree-stop { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Reduce glare behind the text without dimming the sky at the edges. */
+:root:not(.journey) main > section:not(#hero, #contact) {
+  background: linear-gradient(90deg, transparent, #03061196 15% 85%, transparent);
+}
+:root:not(.journey) #about::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--section);
+  background: linear-gradient(#02040e, transparent);
+}
+@media (max-width: 720px) {
+  :root:not(.journey) main > section:not(#hero, #contact) { background: #030611a8; }
+}
+
+/* Bright points mark the next section on the way down the page. */
+:root:not(.journey) [data-stop='title'] {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  font-size: clamp(2.1rem, 4.3vw, 4.25rem);
+  text-wrap: balance;
+  margin-bottom: clamp(1.8rem, 4vw, 3.3rem);
+}
+:root:not(.journey) [data-stop='title']::after {
+  content: '';
+  min-width: 2.5rem;
+  flex: 1;
+  height: 30px;
+  background: radial-gradient(closest-side, white 12%, #8fc5ff 20%, #84bfff44 40%, transparent) left center / 30px 30px no-repeat,
+    linear-gradient(90deg, #92baffb0, transparent) center / 100% 1px no-repeat;
+}
+:root:not(.journey):lang(ar) [data-stop='title']::after { transform: scaleX(-1); }
+:root:not(.journey) .container { position: relative; }
+:root:not(.journey) .role-body { padding-inline-start: 1rem; }
+:root:not(.journey) :is(.degree h3, .role-body h3, .project:not(.featured) h3, .certs-title) {
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  font-weight: 600;
+  color: white;
+}
+:root:not(.journey) .role-org { font-size: 1rem; margin-block-start: .5rem; }
+:root:not(.journey) .role-summary, :root:not(.journey) .bullets li { max-width: 78ch; }
+:root:not(.journey) .role-when { font-size: .9rem; }
+:root:not(.journey) .role-group h4 { font-size: 1rem; }
+:root:not(.journey) .project:not(.featured) .project-text {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+:root:not(.journey) .project:not(.featured) .tags { margin-bottom: 1.6rem; }
+:root:not(.journey) .project:not(.featured) .project-links { margin-top: auto; }
+.project-links a { font-weight: 550; padding-block: .4rem; }
+
+:root:not(.journey) .about-text .intro { color: var(--starlight); font-size: 1.2rem; }
+:root:not(.journey) .certs-title { margin: 4rem 0 1.5rem; }
+:root:not(.journey) .certs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 3.5rem;
+}
+:root:not(.journey) .certs li { padding-block: 1.5rem; }
+:root:not(.journey) .cert-head h4 { font-size: 1.15rem; }
+.cert-head { flex-wrap: wrap; row-gap: .25rem; }
+.cert-org { color: var(--moonlight); white-space: normal; }
+.contact h2 { font-size: clamp(2.1rem, 4vw, 4rem); text-wrap: balance; margin-bottom: 1.3rem; }
+.contact p { text-align: inherit; }
+@media (max-width: 720px) {
+  :root:not(.journey) .certs { grid-template-columns: 1fr; }
+  :root:not(.journey) .role-body { padding: 0; }
+  .contact p, :root:not(.journey) .about-text .intro { font-size: 1.06rem; }
 }

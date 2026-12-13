@@ -13,14 +13,13 @@ export default defineConfig({
   },
   fonts: [
     {
-      // Inscriptional capitals, like the lettering engraved on astrolabes
       provider: fontProviders.fontsource(),
-      name: 'Marcellus',
+      name: 'DM Sans',
       cssVariable: '--font-display',
-      weights: [400],
+      weights: ['100 1000'],
       styles: ['normal'],
       subsets: ['latin'],
-      fallbacks: ['serif'],
+      fallbacks: ['sans-serif'],
     },
     {
       // Geometric Kufic for Arabic headings

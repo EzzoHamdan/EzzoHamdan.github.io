@@ -90,7 +90,7 @@ const STRIDE = 4;
 const PACE = 0.95;
 /**
  * Scroll length of each kind of stop, relative to PACE. The hero's is long because the first leg
- * holds the whole beginning (sky/genesis.ts): about 2.8 screens from the hero to "In short".
+ * holds the whole beginning (sky/genesis.ts): about 2.8 screens from the hero to "About me".
  */
 const WEIGHT: Record<Kind, number> = { hero: 5.25, title: 0.65, panel: 1 };
 /** How long the camera takes to catch up with the scroll position, in seconds. */
@@ -331,10 +331,10 @@ export function startJourney() {
     stops.forEach((s, i) => {
       if (i) y += (PACE * vh * (stops[i - 1].weight + s.weight)) / 2;
       s.y = Math.round(y);
-      s.fit = Math.max(1, s.el.offsetHeight / (vh - header - 48), s.el.offsetWidth / (vw - 48));
+      s.fit = s.kind === 'hero' ? 1 : Math.max(1, s.el.offsetHeight / (vh - header - 48), s.el.offsetWidth / (vw - 48));
       s.last = '';
       for (const p of s.parts) {
-        p.fit = Math.max(1, p.el.offsetHeight / (vh - header - 40));
+        p.fit = Math.max(1, p.el.offsetHeight / (vh - header - 90));
         p.last = '';
       }
     });
@@ -482,13 +482,9 @@ export function startJourney() {
       reveal = smooth(0.08, 0.8, a);
       letters = smooth(0.15, 1, a);
     } else if (b > 0 && s.kind === 'hero') {
-      // Takeoff: the hero is the ground. It sinks away below and tilts like a floor seen from
-      // above as the camera rises, slowly, while the first title gathers ahead
-      const e = smooth(0, 0.9, b);
-      const D = hold * (1 + 0.7 * e);
-      const y = 0.5 * vh * e ** 1.3;
-      transform = `perspective(${F}px) translate3d(0px,${y.toFixed(1)}px,${(F - D).toFixed(1)}px) rotateX(${(32 * e).toFixed(2)}deg)`;
-      opacity = 1 - smooth(0.2, 0.9, e);
+      // Move into the landscape as the first light appears beyond it.
+      transform = `scale(${(1 + b * .22).toFixed(3)})`;
+      opacity = 1 - smooth(0, 0.9, b);
     } else if (b > 0) {
       // Departing: peeling off to its side, or overhead for a title, as the camera passes
       const e = smooth(0, 0.6, b);
@@ -883,13 +879,13 @@ export function startJourney() {
   addEventListener('touchstart', takeOver, { passive: true });
   addEventListener('keydown', takeOver);
 
-  /** Scroll position for an in-page link target: a section's first stop, or a stop's own hold. */
+  /** Section links land on the first content panel. Direct stop links land on that stop. */
   function targetFor(id: string) {
     if (id === 'hero') return 0;
     if (id === 'contact') return root.scrollHeight - innerHeight;
     const el = document.getElementById(id);
     if (!el) return null;
-    const stop = el.closest('[data-stop]') ?? el.querySelector('[data-stop]');
+    const stop = el.closest('[data-stop]') ?? el.querySelector('[data-stop="panel"]');
     const i = stops.findIndex((s) => s.el === stop);
     return i >= 0 ? stops[i].y : null;
   }
@@ -898,9 +894,10 @@ export function startJourney() {
   history.scrollRestoration = 'manual';
   layout();
   eased = target = routeAt(scrollY);
+  const launch = new URLSearchParams(location.search).get('tour') === 'start';
   const anchor = location.hash.slice(1);
   const saved = Number(sessionStorage.getItem(`journey:${location.pathname}`) ?? NaN);
-  const start = anchor ? targetFor(anchor) : Number.isFinite(saved) ? saved : null;
+  const start = launch ? 0 : anchor ? targetFor(anchor) : Number.isFinite(saved) ? saved : null;
   if (start !== null) {
     scrollTo({ top: start, behavior: 'instant' });
     eased = target = routeAt(scrollY);
@@ -934,17 +931,6 @@ export function startJourney() {
     e.preventDefault();
     history.pushState(null, '', `#${id}`);
     flyTo(y);
-  });
-  // A role's full list of highlights, on request (two per group show until then)
-  document.addEventListener('click', (e) => {
-    const button = (e.target as Element).closest?.('.more') as HTMLButtonElement | null;
-    if (!button) return;
-    const open = button.getAttribute('aria-expanded') !== 'true';
-    button.setAttribute('aria-expanded', String(open));
-    button.closest('.role')?.classList.toggle('is-open', open);
-    const other = button.dataset.less ?? '';
-    button.dataset.less = button.textContent?.trim() ?? '';
-    button.textContent = other;
   });
 
   // The mouse leans the camera a little (px and py, -1..1, eased): the parts shift by their depth
@@ -985,6 +971,10 @@ export function startJourney() {
       sink = post;
       layout();
       send(cameraZ(eased), 0);
+      if (launch) {
+        history.replaceState(null, '', '?tour');
+        flyTo(stops.find((s) => s.kind === 'panel')!.y);
+      }
     },
   };
 }

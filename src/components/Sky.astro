@@ -16,8 +16,8 @@
   const calm = document.body.dataset.sky === 'calm';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const size = () => ({ width: innerWidth, height: innerHeight, dpr: Math.min(devicePixelRatio || 1, 2) });
-  // Wide screens with motion allowed fly through the galaxies (set before first paint in
-  // Base.astro); everywhere else, and for reduced motion, the sky is the turning dome. The page
+  // Base.astro enables the optional tour before first paint on wide screens with motion
+  // allowed. Otherwise the sky is the turning dome. The page
   // side of the journey starts right away: it lays out the scroll track.
   const journey = document.documentElement.classList.contains('journey') ? startJourney() : null;
 
@@ -36,6 +36,7 @@
   function showView(e: Extract<SkyEvent, { type: 'view' }>) {
     const body = e.kind === 'planet' ? planetNames[PLANETS[e.index]] : e.kind === 'star' ? starNames[e.index] : null;
     const name = body ? (lang === 'ar' ? body.ar : body.en) : '';
+    viewCaption.classList.toggle('home', e.home);
     if (e.home) {
       // Amman's clock, and its weather for this half of the day on a second line
       const w = latestWeather();
@@ -65,7 +66,7 @@
     starLabel.hidden = false;
   }
 
-  // "The sky over Amman right now, 20:47" in the hero, kept current while the page is open
+  // "The sky over Amman right now, 20:47" in About, kept current while the page is open
   function writeCaption() {
     const caption = document.getElementById('sky-caption');
     if (!caption) return;
@@ -113,8 +114,10 @@
 
   async function start() {
     const post = await connect();
-    writeCaption();
-    setInterval(writeCaption, 30_000);
+    if (!journey) {
+      writeCaption();
+      setInterval(writeCaption, 30_000);
+    }
 
     let last = size();
     let resizeTimer: ReturnType<typeof setTimeout>;
@@ -143,7 +146,7 @@
     // Hover names and wishes only over empty sky, so reading and links are never interrupted.
     // Controls and boxes always count as content; text blocks only where their lines actually are,
     // so the empty space beside a heading is still sky.
-    const solid = 'a, button, input, svg, .card, .project, .site-header';
+    const solid = 'a, button, input, svg, .card, .project, .site-header, .hero';
     const text = 'p, li, dt, dd, h1, h2, h3, h4, time';
     const onSky = (e: MouseEvent) => {
       const el = e.target as Element;
@@ -186,8 +189,8 @@
       const max = document.documentElement.scrollHeight - innerHeight;
       const progress = max > 0 ? Math.min(1, scrollY / max) : 0;
       post({ type: 'scroll', progress, horizonY: horizonNow(), textY: textNow() });
-      // The hero has its own caption; the view caption takes over once the journey starts
-      viewCaption.hidden = calm || progress < 0.06 || !viewCaption.textContent;
+      // Hold back direction labels until the landscape is out of view.
+      viewCaption.hidden = calm || scrollY < innerHeight || !viewCaption.textContent;
     };
     addEventListener(
       'scroll',

@@ -1,4 +1,5 @@
 ---
+import '../styles/header.css';
 import Icon from './Icon.astro';
 import { person, type Lang } from '../data/profile';
 import { ui } from '../lib/i18n';
@@ -15,6 +16,7 @@ const { lang, otherLangHref, sections = true } = Astro.props;
 const s = ui[lang];
 const other = lang === 'en' ? 'ar' : 'en';
 const links = [
+  ['hero', s.nav.home],
   ['about', s.nav.about],
   ['experience', s.nav.experience],
   ['projects', s.nav.projects],
@@ -25,53 +27,79 @@ const links = [
 
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href={sections ? '#hero' : ui[lang].path}>{person.name[lang]}</a>
-    <nav class="site-nav" aria-label={s.navLabel}>
-      {
-        sections &&
-          links.map(([id, label]) => (
-            <a href={`#${id}`} class="nav-link" data-section={id}>
-              {label}
-            </a>
-          ))
-      }
-      {
-        otherLangHref && (
-          <a href={otherLangHref} class="lang-link" hreflang={other} title={s.otherLang.title}>
-            <Icon name="globe" />
-            {s.otherLang.label}
-          </a>
-        )
-      }
-    </nav>
+    <a class="brand" aria-label={person.name[lang]} href={sections ? '#hero' : ui[lang].path}>
+      <img src="/favicon.svg" width="72" height="48" alt="" />
+    </a>
+    {sections && (
+      <nav id="sections" class="site-nav" aria-label={s.navLabel}>
+        {links.map(([id, label]) => (
+          <a href={`#${id}`} class="nav-link" data-section={id}>{label}</a>
+        ))}
+      </nav>
+    )}
+    <div class="utilities">
+      {otherLangHref && (
+        <a href={otherLangHref} class="lang-link" hreflang={other} title={s.otherLang.title}>
+          <Icon name="globe" />{s.otherLang.label}
+        </a>
+      )}
+      {sections && (
+        <>
+          <button class="sound" type="button" aria-label={s.audio} title={s.audio} aria-pressed="false" hidden>
+            <i></i><i></i><i></i><i></i><i></i>
+          </button>
+          <a class="tour-end" href={s.path}><Icon name="close" />{s.exit}</a>
+          <button class="menu" type="button" aria-label={s.menu} aria-expanded="false" aria-controls="sections">
+            <i></i><i></i>
+          </button>
+        </>
+      )}
+    </div>
   </div>
 </header>
 
-{
-  sections && (
-    <script>
-      // Mark the nav link of the section currently in view
-      const links = new Map(
-        [...document.querySelectorAll<HTMLAnchorElement>('.nav-link[data-section]')].map((a) => [a.dataset.section, a]),
-      );
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            const link = links.get(entry.target.id);
-            if (entry.isIntersecting) {
-              links.forEach((a) => a.removeAttribute('aria-current'));
-              link?.setAttribute('aria-current', 'location');
-            } else {
-              link?.removeAttribute('aria-current');
-            }
-          }
-        },
-        { rootMargin: '-45% 0px -50% 0px' },
-      );
-      links.forEach((_, id) => {
-        const section = id && document.getElementById(id);
-        if (section) observer.observe(section);
-      });
-    </script>
-  )
-}
+<script>
+  import { setupSound } from '../scripts/sound';
+
+  const header = document.querySelector<HTMLElement>('.site-header')!;
+  const menu = header.querySelector<HTMLButtonElement>('.menu');
+  const sound = header.querySelector<HTMLButtonElement>('.sound');
+  if (sound && window.AudioContext) setupSound(sound);
+
+  if (menu) {
+    const setMenu = (open: boolean) => {
+      header.classList.toggle('expanded', open);
+      menu.setAttribute('aria-expanded', String(open));
+    };
+    menu.addEventListener('click', (e) => {
+      const opening = !header.classList.contains('expanded');
+      setMenu(opening);
+      if (opening && e.detail === 0) links[0].focus();
+    });
+    document.addEventListener('click', (e) => {
+      if (!menu.contains(e.target as Node)) setMenu(false);
+    });
+    document.addEventListener('focusin', (e) => {
+      if (!header.contains(e.target as Node)) setMenu(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && header.classList.contains('expanded')) {
+        setMenu(false);
+        menu.focus();
+      }
+    });
+    const links = [...header.querySelectorAll<HTMLAnchorElement>('.nav-link')];
+    const observer = new IntersectionObserver((entries) => {
+      const current = entries.find((entry) => entry.isIntersecting);
+      if (!current) return;
+      for (const a of links) {
+        if (a.dataset.section === current.target.id) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      }
+    }, { rootMargin: '-40% 0px -55% 0px' });
+    document.querySelectorAll('main > section').forEach((section) => observer.observe(section));
+    const updateHeader = () => header.classList.toggle('scrolled', scrollY > 24);
+    updateHeader();
+    addEventListener('scroll', updateHeader, { passive: true });
+  }
+</script>
