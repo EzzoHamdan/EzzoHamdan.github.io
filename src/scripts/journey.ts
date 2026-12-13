@@ -105,7 +105,7 @@ const LAG = 0.115;
  * lurches, and the flight keeps an even speed with soft ends (`cruise`, RAMP of its time at each
  * end).
  */
-const PACED = { GENESIS_MS: 5460, STILL_MS: 1150, DUST_MS: 2100, HOME_MS: 900, OPEN_MS: 150, LAND_MS: 900, BASE_MS: 500, MAX_MS: 3100, RAMP: 0.2 } as const;
+const PACED = { GENESIS_MS: 5460, STILL_MS: 1150, DUST_MS: 2100, HOME_MS: 900, OPEN_MS: 150, LAND_MS: 900, BASE_MS: 500, MAX_MS: 7000, RAMP: 0.2 } as const;
 
 /**
  * Where a paced flight speeds up out of the beginning, on the route: from the end of the gas to
@@ -851,7 +851,7 @@ export function startJourney() {
       land = land2;
     }
     for (let k = 1; k <= N; k++) at[k] /= total || 1;
-    return { pace: { ys, at }, ms: Math.min(PACED.MAX_MS, PACED.BASE_MS + total * .52) };
+    return { pace: { ys, at }, ms: Math.min(PACED.MAX_MS, PACED.BASE_MS + total) };
   }
 
   /** Where a paced flight is after `share` (0..1) of its time. */

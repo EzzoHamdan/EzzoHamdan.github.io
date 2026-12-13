@@ -396,8 +396,8 @@ stretches stars into trails as the camera gains speed.
 > `paceAt`): about 5.5 s per stop through the light and the Big Bang (whose leg is 2.8 screens),
 > 2.1 s per stop through the gas after it (`DUST_MS`: at the blast's pace it dragged while
 > everything else flew, owner's report, 2026-11-13), 0.9 s per homecoming stage, 0.9 s for the
-> landing, and open space crossed fast. A jump between the hero and "Where I've worked" takes
-> at most 3.1 s either way. Between them `paceAt` changes speed as under a steady push, its speed
+> landing, and open space crossed fast. A jump between Home and About takes
+> about 3.4 s either way. Between them `paceAt` changes speed as under a steady push, its speed
 > squared blending evenly with distance; a straight blend of the pace held the camera still after
 > the Big Bang and then lurched it forward. From the end of the gas it speeds up to open space
 > (`BLAST_OUT`). The flight then cruises at an even speed with soft ends (`cruise`) rather than
@@ -409,7 +409,7 @@ stretches stars into trails as the camera gains speed.
 ```text
 open-space jump:  y ─── glide(t) ───────────────────────────────► y1      (1.1–2.4 s)
 paced jump:       time shares ∝ paceAt(u):  [Big Bang ▓▓▓▓▓][open ░][home ▓▓▓][land ▓]
-                  cruise(t): soft start ─ even speed ─ soft stop          (up to 3.1 s)
+                  cruise(t): soft start ─ even speed ─ soft stop          (up to 7 s)
 ```
 
 Read it as: a paced jump spends its time where there is something to watch, and never speeds up
