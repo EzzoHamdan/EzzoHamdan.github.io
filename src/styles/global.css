@@ -594,7 +594,8 @@ section h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .council .pulse {
+  :root:not(.journey) .council .pulse,
+  .journey .is-settled .council .pulse {
     animation: council-pulse 3.6s var(--ease) infinite backwards;
   }
 }
@@ -1179,7 +1180,7 @@ section h2 {
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     /* The constellation line draws itself as the timeline scrolls past */
-    .constellation::before {
+    :root:not(.journey) .constellation::before {
       animation-name: draw;
       animation-timing-function: linear;
       animation-fill-mode: both;
@@ -1213,6 +1214,7 @@ section h2 {
 }
 
 .journey body { background: #000; }
+.journey body::before { display: none; }
 
 .journey main > section:not(#contact) {
   min-height: 0;
@@ -1295,21 +1297,18 @@ section h2 {
   transform: translate3d(calc(var(--dx, 0px) * (1 - var(--t))), calc(var(--dy, 0px) * (1 - var(--t))), 0)
     scale(calc(0.08 + 0.92 * var(--t)));
   opacity: calc(0.3 + 0.7 * var(--t));
-  filter: blur(calc((1 - var(--t)) * 2.5px))
-    drop-shadow(0 0 calc(5px + 20px * (1 - var(--t))) rgba(190, 205, 255, calc(0.3 + 0.6 * (1 - var(--t)))));
+  text-shadow: 0 0 10px rgba(190, 205, 255, 0.25);
 }
 
 .journey [data-stop='title'].is-settled .glyph {
   transform: none;
-  filter: drop-shadow(0 0 5px rgba(190, 205, 255, 0.3));
 }
 
 /* Content stops are scenes. Each [data-stop='panel'] is a see-through frame over the screen, and
-   its [data-part]s are placed in space by journey.ts::placeParts (transform, opacity, --r): cards
+   its [data-part]s are placed in space by journey.ts::placeParts (transform, opacity): cards
    on the stop's side of the route, visuals on the other, at different depths. Cards are dark glass
    with blue corner marks; visuals are lighter things: logo planets and the council
-   diagram. Only visuals bob; text never moves on its own. --r reveals a card from top to bottom
-   as it arrives ("rendering"). */
+   diagram. Only visuals bob; text never moves on its own. */
 .journey [data-stop='panel'] {
   display: block;
   inset: var(--header, 4.75rem) 0 0;
@@ -1347,14 +1346,7 @@ section h2 {
     linear-gradient(165deg, rgba(48, 60, 120, 0.32), transparent 45%),
     rgba(7, 11, 26, 0.87);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 30px 80px rgba(0, 0, 0, 0.45);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--r, 1) * 125% - 25%), transparent calc(var(--r, 1) * 125%));
-  mask-image: linear-gradient(to bottom, #000 calc(var(--r, 1) * 125% - 25%), transparent calc(var(--r, 1) * 125%));
   transition: scale 0.5s var(--ease), border-color 0.5s var(--ease);
-}
-
-.journey .is-settled [data-part='card'] {
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 .journey [data-part='card']::before {
@@ -1426,7 +1418,10 @@ section h2 {
 
 /* Visuals: logo planets with their dates, fact chips, the diagram */
 .journey [data-part='visual'] {
-  animation: bob 9s ease-in-out infinite;
+  animation: bob 9s ease-in-out infinite paused;
+}
+.journey .is-settled [data-part='visual'] {
+  animation-play-state: running;
 }
 
 .journey .role-mark {
@@ -1799,22 +1794,24 @@ section h2 {
   place-items: center;
   color: var(--starlight);
   cursor: pointer;
-  background: #060d208c;
+  background: #060d20d4;
   border: 1px solid #adcdff4f;
   border-radius: 50%;
   width: 42px;
   height: 42px;
-  backdrop-filter: blur(12px);
+
   transition: border-color 150ms, scale 150ms ease-out;
 }
 .flight-tools :is(a,button):hover { border-color: var(--moonlight); }
 .flight-tools :is(a,button):active { scale: .96; }
 .flight-tools svg { width: 18px; }
 .journey .site-header.scrolled::before { background: linear-gradient(#020410cc,transparent); border: 0; backdrop-filter: none; }
-.journey .sky-view { border-radius: 12px; background: #050918ad; backdrop-filter: blur(10px); }
+.journey .sky-view { border-radius: 12px; background: #050918d6; }
 
-.city-plane { transform: translateY(calc(var(--descent, 0) * var(--depth))); }
-.skyline .crown { filter: drop-shadow(0 0 3px currentColor); }
+/* Scroll the cached skyline as one layer. Per-frame style changes on the
+   section invalidate every SVG path, including the hidden weather layers. */
+.skyline { transform: translateZ(0); }
+.skyline:not(.in-view) :is(.grove, .beacon, .flock, .pigeon) { animation-play-state: paused; }
 @media (prefers-reduced-motion: no-preference) {
   .skyline .traffic { animation: drive 9s linear infinite reverse paused; }
   .skyline .traffic + .traffic { animation-direction: normal; animation-duration: 7s; }
@@ -1828,5 +1825,7 @@ section h2 {
   .contact p { margin-bottom: 1.1rem; font-size: 1rem; }
 }
 @media (max-width: 599px) {
-  .amman-now { --sh: min(34svh, 270px); }
+  /* Frame the mosque, Sixth Circle and both Abdali landmarks on phones. */
+  .amman-now { --sh: min(34svh, 61vw, 270px); }
+  .skyline { transform: translate3d(-1.5%, 0, 0); }
 }

@@ -1,4 +1,5 @@
 ---
+import Abdali from './Abdali.astro';
 import AmmanRoad from './AmmanRoad.astro';
 import { LOOKS, type Look } from '../scripts/sky/astro';
 
@@ -6,7 +7,7 @@ import { LOOKS, type Look } from '../scripts/sky/astro';
 // the limestone city warm and gold while the sky above still holds the night. Back to front:
 // hazy far hills blanketed in small houses, with a rim of light on their crest; the Abdali towers
 // in glass and stone, among them the round-topped cylinder; King Abdullah I Mosque with its
-// turquoise dome and two balconied minarets, a church bell tower beside it; Citadel hill with
+// turquoise dome and two balconied minarets, Our Lady Church beside it; Citadel hill with
 // the Temple of Hercules (two columns still carrying their beam, a third alone, a broken stump);
 // the middle hills stacked with stone houses; the Roman Theatre's tiers carved into the hill in
 // the foreground; the nearest houses, the more detailed the nearer (parapets, water tanks, solar
@@ -58,7 +59,7 @@ const far = (x: number) => 211 - 20 * Math.sin(x / 107 + 0.65) - 6 * Math.sin(x 
   - 32 * bump(x, 368, 18, 149) - 39 * bump(x, 1402, 20, 135);
 const citadel = (x: number) => 302 - 66 * bump(x, 210, 112, 66) - 1.5 * Math.sin(x / 17);
 const middle = (x: number) => 282 - 11 * Math.sin(x / 112 + 1.2) - 5 * Math.sin(x / 39)
-  - 28 * bump(x, 20, 12, 137) - 28 * bump(x, 713, 10, 99) - 52 * bump(x, 1391, 15, 176);
+  - 28 * bump(x, 20, 12, 137) - 8 * bump(x, 713, 10, 99) - 52 * bump(x, 1391, 15, 176);
 const jofeh = (x: number) => 306 - 32 * bump(x, 300, 120, 170) - 2 * Math.sin(x / 29);
 const near = (x: number) => 370 - 10 * Math.sin(x / 110 + 0.4) - 5 * Math.sin(x / 41)
   - 26 * bump(x, 626, 21, 96) - 36 * bump(x, 1430, 23, 150);
@@ -69,6 +70,7 @@ interface Light { x: number; y: number; w: number; h: number; out: number }
 /** A window lit at night: tier 0..3 is how dark it must be for it to come on; some are cool LEDs. */
 interface Lamp { x: number; y: number; w: number; h: number; tier: number; cool: boolean }
 interface Layer {
+  transform?: string;
   /** Walls, painted before everything else in the layer, so no wall ever covers a window. */
   walls: Map<string, string[]>;
   paths: Map<string, string[]>;
@@ -86,8 +88,8 @@ interface Layer {
 }
 const layers: Layer[] = [];
 let L!: Layer;
-const layer = () => {
-  L = { walls: new Map(), paths: new Map(), pens: new Map(), strokes: [], lights: [], lamps: [], caps: [], greens: [], beacons: [] };
+const layer = (transform?: string) => {
+  L = { transform, walls: new Map(), paths: new Map(), pens: new Map(), strokes: [], lights: [], lamps: [], caps: [], greens: [], beacons: [] };
   layers.push(L);
 };
 // What lights a shape at night: nothing for the city, which goes dark; 'flood' for the landmarks
@@ -462,47 +464,19 @@ rect('url(#amman-mist)', 0, 226, W, 50);
 
 // ── Abdali: towers in glass and stone ──
 layer();
-kind = 'glass';
-const glass = (x: number, top: number, w: number, base = 330) => {
-  rect('url(#amman-glass)', x, top, w, base - top);
-  rect('url(#amman-floors)', x, top, w, base - top);
-  rect('rgba(175, 220, 235, 0.16)', x + w * 0.22, top, w * 0.15, base - top);
-  rect('rgba(255, 214, 160, 0.75)', x, top, 1.6, base - top);
-};
-// Jordan Gate, in the space between the mosque and the white tower
-glass(734, 150, 30);
-glass(770, 172, 22);
-L.beacons.push({ x: 749, y: 147 });
-// The round-topped cylinder rising behind the white residential tower
-glass(905, 118, 56);
-dome('url(#amman-cylinder-cap)', 933, 118, 28, 15);
-line('rgba(255, 214, 160, 0.7)', 1.2, arc(933, 118, 28, 15).slice(0, 15));
-L.beacons.push({ x: 933, y: 101 });
-rect('#eee6da', 858, 152, 70, 180);
-rect('#b8acb2', 928, 154, 12, 178);
-rect('#fbf3e6', 858, 152, 70, 1.4);
-rect('url(#amman-flats)', 862, 158, 63, 172);
-// The stone tower with dark glass ribbons
-rect('#d8b78a', 1014, 98, 62, 232);
-rect('#a2867f', 1076, 100, 11, 230);
-rect('#f2d6aa', 1014, 98, 62, 1.6);
-for (const gx of [1022, 1040, 1058]) rect('#3a5a6c', gx, 104, 9, 226);
-rect('url(#amman-stone-floors)', 1014, 104, 62, 226);
-addRaw('#3b3a42', 'M1062 98v-14h1.4v14zM1052 86h30v1.2h-30z');
-// The tallest: dark glass over a broad podium
-glass(1182, 72, 64);
-rect('#2b495c', 1246, 74, 12, 256);
-L.beacons.push({ x: 1214, y: 35 });
-rect('#3c5f72', 1150, 238, 190, 92);
-rect('url(#amman-podium)', 1150, 240, 190, 90);
-rect('rgba(255, 214, 160, 0.7)', 1150, 238, 190, 1.4);
-rect('#efe2cf', 1292, 196, 34, 134);
-rect('#b7a8ae', 1326, 198, 7, 132);
-rect('url(#amman-offices)', 1296, 202, 27, 128);
-kind = '';
+// The two matching, inward-facing glass slabs at Sixth Circle. Their
+// shared podium and outer fins are drawn over the glazing below.
+const gates = [{ x: 695, y: 33 }, { x: 796, y: 25 }];
+const gateLayer = layers.length - 1;
+for (const { x, y } of gates) L.beacons.push({ x: x+22, y: y-9 });
+// Leave a strip of hillside between Sixth Circle and the Abdali cluster.
+layer('translate(120 20) scale(.92)');
+const abdaliLayer = layers.length - 1;
+L.beacons.push({ x: 911, y: 74 }, { x: 990, y: 49 }, { x: 1071, y: 118 }, { x: 1315, y: 43 });
 
 // ── Citadel hill: the Temple of Hercules and the Umayyad dome, floodlit at night ──
-layer();
+layer('translate(-78 0)');
+const citadelLayer = layers.length - 1;
 hill('url(#amman-earth)', citadel, 30, 400);
 kind = 'flood';
 for (let x = 92; x < 330; x += between(9, 15)) rect(pick(['#ddc29c', '#cdb08f', '#e4cca6']), x, citadel(x) - 1, between(8, 13), between(5, 9));
@@ -536,12 +510,13 @@ capital(236, 128);
 poly('#e9d2aa', [[268, 228], [268, 200], [272, 196], [276, 199], [279, 194], [283, 198], [283, 228]]);
 rect('#c1a389', 278, 198, 5, 30);
 for (const [bx, bw] of [[112, 12], [300, 14], [318, 10], [126, 8]]) rect('#d7bc96', bx, 230 - bw * 0.5, bw, bw * 0.5);
-rect('#e2c9a2', 324, 218, 34, 18);
-rect('#bfa48b', 352, 218, 6, 18);
-dome('#e8d3ae', 341, 218, 14, 13);
+rect('#e2c9a2', 312, 218, 34, 18);
+rect('#bfa48b', 340, 218, 6, 18);
+dome('#e8d3ae', 329, 218, 14, 13);
 
-// ── King Abdullah I Mosque, a church bell tower beside it ──
-layer();
+// ── King Abdullah I Mosque, Our Lady Church beside it ──
+layer('translate(22 32) scale(.9)');
+const mosqueLayer = layers.length - 1;
 const mosque = 560;
 const arch = (fill: string, x: number, base: number, w: number, h: number) =>
   addRaw(fill, `M${r1(x)} ${r1(base)}v${r1(-h + w / 2)}a${r1(w / 2)} ${r1(w / 2)} 0 0 1 ${r1(w)} 0v${r1(h - w / 2)}Z`);
@@ -591,34 +566,44 @@ kind = '';
 cypress(mosque - 108, 306, 70);
 cypress(mosque + 112, 306, 62);
 kind = 'flood';
-// The church: a bell tower with a red-tiled cap and a cross
-const church = 408;
-// Tall enough that the cross stands against the sky, above the far hills
-rect('#efdbb6', church - 10, 182, 20, 128);
-rect('#c3a690', church + 5, 184, 5, 126);
-arch('#7d6c74', church - 5, 208, 9, 16);
-dome('#b5553f', church, 182, 12, 10);
-line('#4a3b3c', 1.3, [[church, 172], [church, 156]]);
-line('#4a3b3c', 1.3, [[church - 4.5, 162], [church + 4.5, 162]]);
+// Our Lady Church. The bell tower is behind the vaulted nave. Stone
+// outlines, windows and the gabled front are drawn above this layer.
+layer('translate(-66 0)');
+const churchLayer = layers.length - 1;
+rect('#f4e6d1', 369, 143, 16, 110);
+rect('#a49690', 381, 144, 6, 110);
+rect('#fff0d8', 367, 141, 21, 3);
+rect('#e5d4bf', 368, 163, 20, 2);
+arch('#554451', 371, 160, 8, 14);
+arch('#564358', 382, 160, 4, 13);
+rect('#99655b', 373, 166, 5, 54);
+rect('#695359', 382, 166, 3, 52);
+poly('#c9ad94', [[367,141],[377,135],[388,141]]);
+line('#4a3b3c', 1.4, [[377,137],[377,128]]);
+line('#4a3b3c', 1.4, [[374,131],[380,131]]);
+rect('#d9c5ae', 417, 183, 25, 72);
+dome('#ede1ca', 429, 184, 13, 15);
+line('#64444a', 1.4, [[429,170],[429,160]]);
+line('#64444a', 1.4, [[426,163],[432,163]]);
 kind = '';
 
 // ── The middle hills, stacked with stone houses ──
 layer();
 decimals = 1;
 hill(tone('#b99c8f', 0.35), middle);
-const landmarks = (x: number) => (x > 452 && x < 668) || (x > 396 && x < 420);
+const landmarks = (x: number) => (x > 427 && x < 622) || (x > 282 && x < 386);
 decimals = 10;
 grove(middle, 0, W, 15, 2, 30, 42, 0.32, ['pine', 'cypress', 'olive', 'pine'], landmarks);
 layer();
 decimals = 1;
 row(middle, 0, W, [12, 29, 10, 30], -10, mid1, landmarks);
-minaret(764, middle(764) - 8, 30, 0.3);
+minaret(686, middle(686) - 8, 30, 0.3);
 minaret(1124, middle(1124) - 8, 26, 0.3);
 decimals = 10;
-grove(middle, 0, W, 13, 9, 26, 38, 0.22, ['cypress', 'pine', 'olive', 'palm'], (x) => x > 470 && x < 650);
+grove(middle, 0, W, 13, 9, 26, 38, 0.22, ['cypress', 'pine', 'olive', 'palm'], landmarks);
 layer();
 decimals = 1;
-row(middle, 0, W, [14, 34, 13, 30], 9, mid2, (x) => x > 470 && x < 650);
+row(middle, 0, W, [14, 34, 13, 30], 9, mid2, landmarks);
 // The valley between the east-side apartments, below the boulevard.
 row((x) => 335 + 9 * Math.sin(x / 50), 585, W, [16, 38, 19, 55], 0, mid2);
 row((x) => 310 + 7 * Math.sin(x / 41), 0, 147, [13, 31, 22, 53], 0, mid2);
@@ -817,6 +802,7 @@ function rectPath(rects: number[][]) {
 }
 
 const drawn = layers.map((l) => ({
+  transform: l.transform,
   grove: !!l.grove,
   caps: l.caps.length ? rectPath(l.caps) : '',
   fills: [...l.walls, ...l.paths].map(([fill, ds]) => ({
@@ -845,34 +831,39 @@ const ridges = [ridge(143, 2), ridge(168, 1)];
 
 // Windows on the towers are batched by tint. Break up entire floors and
 // vertical service shafts to keep the light from looking like a grid.
+const gateLights = ['', '', ''];
 const officeLights = ['', '', ''];
 for (const [left, top, width, bottom] of [
-  [734, 150, 30, 250], [770, 172, 22, 244], [905, 118, 56, 152],
-  [940, 152, 21, 244], [1182, 72, 64, 238], [1150, 238, 190, 264],
-  ...[1022, 1040, 1058].map(x => [x, 104, 9, 246]),
+  ...gates.map(({ x, y }) => [x+4, y+18, 35, 212]),
+  [868, 127, 38, 205], [963, 84, 44, 113], [964, 115, 51, 205],
+  [1054, 132, 43, 161], [1076, 160, 22, 207], [1025, 172, 34, 244],
+  [1128, 126, 26, 242], [1172, 117, 21, 211], [1218, 173, 18, 209],
+  [1242, 189, 13, 206], [1284, 96, 57, 167], [1303, 170, 41, 212], [1257, 190, 26, 238],
+  [939, 216, 55, 241], [1198, 216, 56, 247],
 ]) {
   for (let y = top + 3; y < bottom; y += 6) {
     const density = rand() ** 1.6;
     for (let x = left + 2; x < left + width - 4; x += 5) {
       if (rand() > density || (x - left) % 25 === 17) continue;
       const tint = pick([0, 0, 1, 2]);
-      officeLights[tint] += `M${x} ${y}h3v${pick([2, 3])}h-3Z`;
+      (left < 850 ? gateLights : officeLights)[tint] += `M${x} ${y}h3v${pick([2, 3])}h-3Z`;
     }
   }
 }
 
 const D = {
+  gate: ['#172b46', '#6488a8', '#334f70', '#223850'].map((c) => def(c, 'glass')),
+  limestone: ['#f7ecd2', '#cbbba6', '#a49389', '#695465', '#a6513c'].map((c) => def(c, 'flood')),
   sun: [def('#ffd8a2', 'sun'), def('#ffb98a', 'sun')],
   far: [def('#b597ae', 'far'), def('#9e839f', 'far')],
   mist: def('#f3cbbd', 'mist'),
   glass: ['#aedbea', '#49798f', '#14283c'].map((c) => def(c, 'glass')),
-  cap: ['#9cc6d4', '#2c4d62'].map((c) => def(c, 'glass')),
+  silver: ['#304e69', '#ceeaf2', '#74b4c3', '#276076', '#142a41'].map(c => def(c, 'glass')),
+  bronze: ['#8a6655', '#f5d395', '#b68964', '#493d48'].map(c => def(c, 'glass')),
   dome: ['#c6fbff', '#289fca', '#124288'].map((c) => def(c, 'dome')),
   earth: ['#cfa98a', '#9f8074'].map((c) => def(c)),
   tread: ['#f2ddb7', '#d6ba96'].map((c) => def(c, 'flood')),
   riser: ['#cdb092', '#a98e7f'].map((c) => def(c, 'flood')),
-  flats: def('#7d8193', 'glow'),
-  offices: def('#808396', 'glow'),
   windows: Object.fromEntries(
     windowStyles.map((ws) => [ws.name, { pane: def(tone(WINDOW, ws.haze)), frame: def(tone(FRAME, ws.haze)), sill: def(tone(ROOF, ws.haze)) }]),
   ),
@@ -899,6 +890,13 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   focusable="false"
 >
   <defs>
+    <linearGradient id="gate-glass" x2=".24" y2="1">
+      {D.gate.map((stop, i) => <stop offset={[0,.36,.62,1][i]} style={`stop-color:${stop}`} />)}
+    </linearGradient>
+    <pattern id="gate-floors" width="4" height="4.5" patternUnits="userSpaceOnUse">
+      <path d="M0 0H4" stroke="#a0c9e8" stroke-opacity=".52" stroke-width="1.2" />
+      <path d="M0 0V4.5" stroke="#10182f" stroke-opacity=".46" stroke-width=".9" />
+    </pattern>
     <pattern id="tilework" width="9" height="8" patternUnits="userSpaceOnUse">
       <path d="M0 4L4.5 0 9 4 4.5 8Z" fill="none" stroke="#d8ffff" stroke-width=".7" />
       <path d="M2 4L4.5 1.7 7 4 4.5 6.3Z" fill="#11367e" />
@@ -947,10 +945,6 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
       <stop offset="0.35" style={`stop-color:${D.glass[1]}`}></stop>
       <stop offset="1" style={`stop-color:${D.glass[2]}`}></stop>
     </linearGradient>
-    <linearGradient id="amman-cylinder-cap" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" style={`stop-color:${D.cap[0]}`}></stop>
-      <stop offset="1" style={`stop-color:${D.cap[1]}`}></stop>
-    </linearGradient>
     <radialGradient id="amman-dome" cx="0.32" cy="0.25" r="0.85">
       <stop offset="0" style={`stop-color:${D.dome[0]}`}></stop>
       <stop offset="0.5" style={`stop-color:${D.dome[1]}`}></stop>
@@ -968,22 +962,6 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
       <stop offset="0" style={`stop-color:${D.riser[0]}`}></stop>
       <stop offset="1" style={`stop-color:${D.riser[1]}`}></stop>
     </linearGradient>
-    <!-- Repeating details on the towers: glass floor lines, window grids, stone floor lines -->
-    <pattern id="amman-floors" width="10" height="5.5" patternUnits="userSpaceOnUse">
-      <rect y="4.9" width="10" height="0.6" fill="rgba(14, 30, 46, 0.32)"></rect>
-    </pattern>
-    <pattern id="amman-flats" x="862" y="158" width="7" height="6.5" patternUnits="userSpaceOnUse">
-      <rect width="3.6" height="3.4" style={`fill:${D.flats}`}></rect>
-    </pattern>
-    <pattern id="amman-offices" x="1296" y="202" width="6.5" height="7" patternUnits="userSpaceOnUse">
-      <rect width="3" height="3.6" style={`fill:${D.offices}`}></rect>
-    </pattern>
-    <pattern id="amman-stone-floors" x="1014" y="104" width="10" height="7" patternUnits="userSpaceOnUse">
-      <rect y="4" width="10" height="0.8" fill="rgba(110, 85, 70, 0.3)"></rect>
-    </pattern>
-    <pattern id="amman-podium" x="1150" y="240" width="10" height="7" patternUnits="userSpaceOnUse">
-      <rect y="2" width="10" height="1.2" fill="rgba(200, 225, 235, 0.14)"></rect>
-    </pattern>
     {
       windowStyles.map((s) => {
         const { stepX, stepY, ww, wh } = windowGrid(s);
@@ -1038,35 +1016,74 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
     <ellipse cx="1160" cy="199" rx="620" ry="173" fill="url(#amman-halo)" opacity=".8" />
   </g>
   {ridges.map((hill, i) => (
-    <g class="city-plane" style={`--depth:${9 + i * 8}px`}>
+    <g>
       <path d={hill.path} style={`fill:${D.far[i]}`} opacity={.32 + .26 * i} />
       <path d={hill.lamps} stroke="#ffdd96" style="opacity:var(--lamps,0)" />
     </g>
   ))}
   {
     drawn.map((l, index) => (
-      <g class="city-plane" style={`--depth:${Math.round(20 + 168 * (index / drawn.length) ** 1.5)}px`}>
+      <g transform={l.transform}>
         {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
         {l.caps && <path class="snowcap" d={l.caps} />}
         {l.strokes.map((st) => <path d={st.d} fill="none" style={st.style} stroke-width={st.width} stroke-linecap="round" />)}
-        {index === 1 && (
+        {index === gateLayer && (
           <Fragment>
-            <path d="M1182 72l64 -23v23ZM1246 49l12 9v16l-12 -2ZM739 150v-6h20v6M777 172v-6h10v6M1020 98v-7h32v7" style={`fill:${D.glass[2]}`} />
-            <path d="M734 150h30v100h-30ZM770 172h22v78h-22ZM905 118h56v34h-56ZM940 152h21v98h-21ZM1182 72l64 -23v189h-64Z" fill="url(#amman-glazing)" />
-            <path d="M1182 72l37 -13v59l-37 66ZM1182 195l37 -65v16l-37 65ZM905 118h16l-16 31ZM734 150h20l-20 72Z" fill="url(#amman-reflection)" />
-            <path d="M1182 72l64 -23v189M1214 60V36M734 150h30M770 172h22M905 118h56M1014 98h62M858 152h70" stroke="#d5f0ff" stroke-width="1.3" fill="none" opacity=".82" />
+            {gates.map(({ x, y }, i) => (
+              <g transform={`translate(${x + (i ? 44 : 0)} ${y}) scale(${i ? -1 : 1} ${(217-y)/130})`}>
+                <path d="M22 3V-6" stroke="#94a9c4" />
+                <path d="M4 1V-5L40 5V12Z" style={`fill:${D.gate[0]}`} />
+                <path d="M0 0L44 12V130H0Z" fill="url(#gate-glass)" />
+                <path d="M0 0L7 2V130H0ZM39 11L44 12V130H39Z" style={`fill:${D.gate[0]}`} />
+                <path d="M7 2L39 11V54L7 109Z" fill="url(#amman-reflection)" opacity=".68" />
+                <path d="M0 0L44 12V130H0Z" fill="url(#gate-floors)" />
+                <path d="M0 130V0L44 12V130M8 2V130M38 11V130" stroke="#afd6fd" stroke-opacity=".65" fill="none" />
+                <path d="M0 0L44 12M1 53H43M1 117H43" stroke="#1a2e49" stroke-width="2" />
+                <path d="M0 129V0L44 12V132M8 3V131" stroke="#40cbff" stroke-width="1.4" fill="none" style="opacity:var(--lamps,0)" />
+              </g>
+            ))}
+            <path d="M689 217H735V210H800V217H846V262H689Z" style={`fill:${D.limestone[1]}`} />
+            <path d="M750 210l6 -9h22l7 9ZM696 220H838V230H696Z" style={`fill:${D.gate[2]}`} />
+            <path d="M699 224H837" stroke="#ffda9c" stroke-dasharray="3 3" stroke-width="5" style="opacity:var(--lamps,0)" />
             <g style="opacity:var(--lamps,0)">
-              {officeLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
-              <path d="M1182 236V72l64 -23v189M1249 54v184M734 150h30M770 172h22M905 118h56" stroke="#79dfff" stroke-width="1.7" fill="none" class="crown" />
-              <path d="M1014 98h62v143M1018 101h54M858 152h70M1150 238h189" stroke="#ffb35c" stroke-width="2" fill="none" class="crown" />
+              {gateLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
             </g>
           </Fragment>
         )}
-        {index === 3 && (
+        {index === abdaliLayer && (
+          <Fragment>
+            <Abdali glass={D.silver} brass={D.bronze} stone={D.limestone} />
+            <g style="opacity:var(--lamps,0)">
+              {officeLights.map((d,i) => <path d={d} fill={['#ffca7d','#fff4cb','#8bdfff'][i]} opacity={i === 1 ? .92 : .66} />)}
+            </g>
+          </Fragment>
+        )}
+        {index === churchLayer && (
+          <g>
+            <path d="M377 181L418 184 446 205V271H377Z" style={`fill:${D.limestone[1]}`} />
+            <path d="M378 180Q396 177 415 181Q436 181 444 204L396 202Z" style={`fill:${D.limestone[2]}`} />
+            <path d="M401 206L449 209 442 199 395 197Z" style={`fill:${D.limestone[4]}`} />
+            {[404, 414, 424, 434].map(x => (
+              <g transform={`translate(${x} 208)`}>
+                <path d="M-2 35V1H0V35" style={`fill:${D.limestone[0]}`} />
+                <path d="M1 23V7Q1 4 4 2Q7 4 7 7V23Z" style={`fill:${D.limestone[3]}`} />
+                <path d="M3 20V7H5V20Z" fill="#ffcb71" style="opacity:var(--lamps,0)" />
+              </g>
+            ))}
+            <path d="M352 267V206Q354 186 377 178Q399 186 402 206V267Z" style={`fill:${D.limestone[0]}`} />
+            <path d="M351 207Q354 185 377 177Q400 185 403 207" fill="none" stroke-width="2" style={`stroke:${D.limestone[2]}`} />
+            <path d="M363 218V204Q367 194 377 191Q387 194 391 204V218Z" style={`fill:${D.limestone[3]}`} />
+            <path d="M366 216V204M388 216V204M377 192V219" stroke="#ffbf60" stroke-width="2.5" style="opacity:var(--lights,0)" />
+            <path d="M377 185V221M366 198H388" stroke="#b9533d" stroke-width="3.5" />
+            <path d="M368 252V229Q370 222 377 220Q384 222 386 229V252Z" style={`fill:${D.limestone[3]}`} />
+            <path d="M356 206V247M398 206V247M377 224V248" stroke-width="1.5" style={`stroke:${D.limestone[2]}`} />
+          </g>
+        )}
+        {index === mosqueLayer && (
           <path d="M500 229C510 169 610 169 620 229Z" fill="url(#tilework)" opacity=".56" />
         )}
-        {index === 2 && (
-          <g transform="translate(308 103)">
+        {index === citadelLayer && (
+          <g transform="translate(307 105)">
             <path d="M0 119V-3" stroke="#cec3b5" stroke-width="1.6" />
             <circle r="2" cy="-3" fill="#ffc674" />
             <path d="M0 0Q10 -4 21 0T41 0V21Q31 25 21 21T0 21Z" fill="#fff7e4" />
@@ -1095,7 +1112,7 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
     ))
   }
   {/* Rooftop pigeons, circling over the city */}
-  <g class="pigeons" transform="translate(700 150)">
+  <g class="pigeons" transform="translate(606 130)">
     <g class="flock">
       {
         pigeons.map(([x, y], i) => (
@@ -1146,8 +1163,11 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   const scene = svg?.closest<HTMLElement>('section');
   if (svg?.dataset.looks) {
     new IntersectionObserver(([entry]) => {
-      svg.classList.toggle('in-view', entry.isIntersecting);
-    }).observe(svg);
+      // Leave the skyline cached until most of the descent is complete.
+      // The wide mobile scene can only intersect across the viewport width.
+      const visibleHeight = entry.intersectionRect.height;
+      svg.classList.toggle('in-view', visibleHeight >= entry.boundingClientRect.height * .7);
+    }, { threshold: [0, .2, .3, .4, .5, .6, .7, .8, .9, 1] }).observe(svg);
     // Eight hex digits (RGBA) per color, the looks in LOOKS order, separated by spaces
     const palettes = svg.dataset.looks.split(' ').map((run) =>
       Array.from({ length: run.length / 8 }, (_, i) => [0, 2, 4, 6].map((j) => parseInt(run.slice(i * 8 + j, i * 8 + j + 2), 16))),

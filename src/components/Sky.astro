@@ -19,7 +19,7 @@
   const size = () => ({
     width: innerWidth,
     height: innerHeight,
-    dpr: Math.min(devicePixelRatio || 1, innerWidth < 900 ? 1.5 : 2, Math.sqrt(3_600_000 / (innerWidth * innerHeight))),
+    dpr: Math.min(devicePixelRatio || 1, innerWidth < 900 ? 1.5 : 2, Math.sqrt((journey ? 1_850_000 : 3_600_000) / (innerWidth * innerHeight))),
   });
   const modes = document.documentElement.classList;
   const journey = modes.contains('journey') ? startJourney() : modes.contains('compact') ? startCompactJourney() : null;

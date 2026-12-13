@@ -1,0 +1,137 @@
+---
+interface Props { glass: string[]; brass: string[]; stone: string[] }
+const { glass, brass, stone } = Astro.props;
+
+// Batch the repeating details by material. The fins follow the changing
+// curvature of the tower, bunching together at the edges of the glass.
+const ribs = [0, 2, 5, 9, 14, 20, 26, 32, 38, 43, 47, 50, 52].map((x) => {
+  // Invert the quadratic crown to start each mullion on the roofline.
+  const t = (72 - Math.sqrt(72 ** 2 - 80 * x)) / 40;
+  const y = Math.round(73 - 72 * t + 41 * t * t);
+  return `M${960+x} ${y}Q${960+Math.round(69*x/52)} 126 ${960+Math.round(58*x/52)} 220`;
+}).join('');
+const balconies = Array.from({ length: 14 }, (_, i) =>
+  `M${1010 + (i%2)*3} ${159 + i*7}h${46 - (i%2)*3}l14 4`).join('');
+const rotana = Array.from({ length: 26 }, (_, i) =>
+  `M911 ${106+i*5}q27 6 54 0`).join('');
+const fins = Array.from({ length: 7 }, (_, i) =>
+  `M${1135+i*4} ${128-i}v110`).join('');
+const boulevard = Array.from({ length: 8 }, (_, i) =>
+  `M1183 ${217+i*6}h34l14 -6h29l16 6h58l18 -9h32`).join('');
+---
+<g>
+  <defs>
+    <linearGradient id="bronze" x2="1" y2=".1">
+      {brass.map((color,i) => <stop offset={[0,.25,.58,1][i]} style={`stop-color:${color}`} />)}
+    </linearGradient>
+    <linearGradient id="silver" x2="1" y2=".04">
+      {glass.map((color,i) => <stop offset={[0,.19,.5,.82,1][i]} style={`stop-color:${color}`} />)}
+    </linearGradient>
+    <linearGradient id="abdali-red">
+      <stop stop-color="#f32f28" stop-opacity="0" />
+      <stop offset=".5" stop-color="#ff2623" stop-opacity=".94" />
+      <stop offset="1" stop-color="#a70819" stop-opacity="0" />
+    </linearGradient>
+    <pattern id="office-ribs" width="5" height="6" patternUnits="userSpaceOnUse">
+      <path d="M1 0V6M0 4H5" stroke="#e1f8ff" stroke-opacity=".24" stroke-width=".7" />
+    </pattern>
+  </defs>
+  {/* Behind the hotel, distant apartments catch the last of the sky. */}
+  <path d="M925 227V163L941 156 968 161V230ZM1100 242V174L1123 165 1141 170V242Z" fill="url(#silver)" opacity=".78" />
+  <path d="M926 164L941 158 962 162V221H926ZM1100 175L1123 167V229H1100Z" fill="url(#office-ribs)" />
+  {/* W Amman. A dark cantilevered crown and a lit fold cut into the east face. */}
+  <path d="M867 222V81L911 74 932 82V222Z" style={`fill:${glass[4]}`} />
+  <path d="M867 81L910 75V219L904 203 867 218Z" fill="url(#amman-glass)" />
+  <path d="M867 81L910 75V114L867 126Z" style={`fill:${glass[0]}`} />
+  <path d="M868 82L909 76 867 119Z" fill="url(#amman-reflection)" opacity=".4" />
+  <path d="M867 126L905 115V202L867 217Z" fill="url(#office-ribs)" />
+  <path d="M867 81L911 74 932 82M868 125L905 115V202L868 217" fill="none" stroke="#bcd4fb" stroke-opacity=".6" />
+  <path d="M911 75L919 90 924 79 922 217H917Z" style={`fill:${brass[0]}`} />
+  <path d="M874 89l3 10 3 -8 3 7 3 -11" stroke="#fff1cd" stroke-width="1.8" fill="none" stroke-linejoin="round" />
+  {/* The neighbouring curved tower sweeps up and away from the W. */}
+  <path d="M960 220V73Q996 37 1012 42Q1029 126 1018 220Z" fill="url(#silver)" />
+  <path d="M960 220V73Q996 37 1012 42Q984 69 984 220Z" fill="url(#amman-reflection)" />
+  <path d="M960 220V73Q996 37 1012 42Q1029 126 1018 220Z" style={`fill:${glass[4]}`} opacity=".56" />
+  <path d={ribs} stroke="#a3c6da" opacity=".45" stroke-width=".95" fill="none" />
+  <path d="M960 219V73Q996 37 1012 42" fill="none" stroke="#dfedff" stroke-opacity=".65" />
+  <path d="M960 76Q981 53 995 47L989 56 960 85Z" style={`fill:${glass[4]}`} />
+  {/* Keep the neon and its reflections on the glass, without a blur filter. */}
+  <g style="opacity:var(--lamps,0)">
+    <path d="M909 215V86L920 91 930 84V215ZM884 215L904 203 910 215Z" fill="url(#abdali-red)" />
+    <path d="M913 80L916 215M923 80L922 215" stroke="#ff503b" stroke-width="2.4" />
+    <path d="M923 80L922 215" stroke="#ffe0ae" stroke-width=".9" />
+    <path d="M969 212V112L983 77 980 212Z" fill="url(#abdali-red)" opacity=".58" />
+    <path d="M975 129L976 211" stroke="#ff6540" />
+  </g>
+  {/* Rounded glass and a winding service band on the Rotana. */}
+  <g transform="translate(269 42) scale(.86 .82)">
+    <path d="M911 260V102Q936 81 965 108V260Z" fill="url(#bronze)" />
+    <path d="M911 102Q938 115 965 108Q941 81 911 102" style={`fill:${brass[3]}`} />
+    <path d={rotana} fill="none" stroke="#1e283d" stroke-opacity=".6" stroke-width="1.3" />
+    <path d="M911 122Q942 126 965 109V116Q943 131 911 133ZM911 189Q944 167 965 169V162Q944 161 911 179Z" style={`fill:${glass[4]}`} />
+    <path d="M911 123Q940 127 965 110M911 180Q948 161 965 163M914 99V173" stroke="#fff2cc" stroke-opacity=".74" fill="none" />
+    <path d="M912 103Q941 116 965 108M911 182Q948 162 965 164" stroke="#ffbe68" stroke-width="2.2" fill="none" style="opacity:var(--lamps,0)" />
+  </g>
+  {/* Twin swept façades rise in front of the boulevard, one cool and one bronze. */}
+  <g transform="translate(141 -27) scale(.88 1.11)">
+    <path d="M1118 254Q1107 179 1125 114L1158 100Q1150 178 1160 254Z" fill="url(#silver)" />
+    <path d="M1125 114L1158 100 1155 141 1115 198Q1116 141 1125 114" fill="url(#amman-reflection)" />
+    <path d={fins} stroke="#c8f7ff" stroke-width="1" stroke-opacity=".55" />
+    <path d="M1160 254Q1150 178 1158 100L1180 107 1199 130 1195 254Z" style={`fill:${glass[4]}`} />
+    <path d="M1169 254Q1161 161 1171 105L1195 115Q1205 159 1194 254Z" fill="url(#bronze)" />
+    <path d="M1170 118L1195 128 1194 251H1170Z" fill="url(#office-ribs)" />
+    <path d="M1118 254Q1107 179 1125 114L1158 100Q1150 178 1160 254M1169 254Q1161 161 1171 105L1195 115" fill="none" style={`stroke:${stone[0]}`} stroke-width="2.2" />
+    <g style="opacity:var(--lamps,0)" fill="none">
+      <path d="M1169 252Q1161 161 1171 105L1195 115" stroke="#ffbe68" stroke-width="2.2" />
+      <path d="M1118 254Q1107 179 1125 114L1158 100" stroke="#83dcff" stroke-width="1.7" />
+    </g>
+  </g>
+  {/* Two smaller angular rooftops behind the stepped shopping terraces. */}
+  <g transform="translate(303 25) scale(.755 .89)">
+    <path d="M1210 232V146L1220 134 1237 163V232ZM1242 228V182L1262 157 1277 168V228Z" fill="url(#silver)" />
+    <path d="M1210 146L1237 163V196ZM1242 182L1262 157V213Z" style={`fill:${glass[3]}`} />
+    <path d="M1210 146L1237 163V219M1242 182L1262 157V218" fill="none" stroke="#b1daff" stroke-width="1.6" />
+    <path d="M1210 146L1237 163M1242 182L1262 157" stroke="#83dcff" stroke-width="1.7" fill="none" style="opacity:var(--lamps,0)" />
+  </g>
+  {/* The high glass wedge, its chamfered flank and two reflected bands of sky. */}
+  <g transform="translate(101 -20)">
+    <path d="M1182 238V100L1246 77 1258 86V238Z" fill="url(#amman-glass)" />
+    <path d="M1246 77L1258 86V238H1246ZM1182 100L1246 77V92L1182 116Z" style={`fill:${glass[4]}`} />
+    <path d="M1182 119L1231 101 1182 210ZM1182 222L1231 118V144L1182 249Z" fill="url(#amman-reflection)" />
+    <path d="M1182 238V100L1246 77V238Z" fill="url(#amman-glazing)" />
+    <path d="M1182 236V100L1246 77V228M1214 88V64M1182 117L1246 93M1253 86V232" stroke="#d5f0ff" stroke-width="1.3" fill="none" opacity=".82" />
+    <path d="M1182 232V100L1246 77V233M1251 82V227" stroke="#83dcff" stroke-width="1.6" fill="none" style="opacity:var(--lamps,0)" />
+  </g>
+  {/* Low faceted lobby and a projecting silver gallery beneath the hotel. */}
+  <path d="M857 262V218L885 211 909 218 937 210H1018V262Z" style={`fill:${glass[4]}`} />
+  <path d="M858 218L885 211 904 218 879 248H858ZM936 213L997 208V246H936Z" fill="url(#amman-glass)" />
+  <path d="M936 214L997 209V247H936Z" fill="url(#office-ribs)" />
+  <path d="M857 218L885 211 909 218 937 210H1018M908 219L880 251M921 215L947 245" stroke-width="2" fill="none" style={`stroke:${stone[0]}`} />
+  <g style="opacity:var(--lamps,0)">
+    <path d="M892 247L907 228 921 224 938 245Z" fill="url(#bronze)" />
+    <path d="M898 243L906 233 929 230 935 243ZM941 223L994 219V222L941 226Z" fill="#ffbc6a" />
+    <path d="M906 233V245M914 232V245M924 231V246" stroke="#412736" stroke-width="2" />
+    <ellipse cx="916" cy="238" rx="34" ry="10" fill="url(#amman-halo)" opacity=".68" />
+  </g>
+  <path d="M1057 215H1114V263H1057Z" style={`fill:${glass[3]}`} />
+  <path d="M1058 220H1114M1058 231H1114M1058 242H1114" stroke-width="3" style={`stroke:${brass[1]}`} />
+  <path d="M1183 215H1217L1231 209H1260L1276 215H1334L1352 206H1384V275H1183Z" style={`fill:${glass[3]}`} />
+  <path d={boulevard} fill="none" style={`stroke:${stone[1]}`} stroke-width="2" />
+  <g style="opacity:var(--lamps,0)" fill="none">
+    <path d="M1183 217H1217L1231 211H1260L1276 217H1334L1352 208H1384" stroke="#ffbe68" stroke-width="2.2" />
+    <path d="M936 213L997 208" stroke="#83dcff" stroke-width="1.7" />
+  </g>
+  {/* A short chamfered corner overlaps the lit bands of the boulevard. */}
+  <path d="M1256 261V180L1284 171 1301 179V264Z" fill="url(#silver)" />
+  <path d="M1284 171L1301 179V264H1284Z" style={`fill:${glass[4]}`} />
+  <path d="M1256 181L1284 173V259H1256Z" fill="url(#office-ribs)" />
+  <path d="M1256 260V180L1284 171 1301 179M1284 171V257" stroke="#c6faff" opacity=".72" fill="none" />
+  <path d="M1257 186L1284 177 1301 185M1257 190L1284 181" stroke="#58e4f4" fill="none" style="opacity:var(--lamps,0)" />
+  {/* White terraces below the glass drum. */}
+  <g transform="translate(106 34) scale(.905 .87)">
+    <path d="M1012 257V159H1024V150H1052V159L1070 163V257Z" style={`fill:${stone[0]}`} />
+    <path d="M1016 161H1056L1070 165V256H1016Z" fill="url(#amman-glass)" />
+    <path d={balconies} fill="none" style={`stroke:${stone[0]}`} stroke-width="2.5" />
+    <path d="M1025 165V250M1049 160V250" style={`stroke:${stone[1]}`} stroke-width="2" />
+  </g>
+</g>

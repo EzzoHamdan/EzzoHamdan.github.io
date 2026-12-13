@@ -46,7 +46,7 @@
 - **Hosting:** GitHub Pages serves static files only; there is no server code anywhere.
 - **Outside services.** The browser requests Amman weather from Open-Meteo (§3d) at most
   twice a day per visitor. If it fails, the scene simply has no weather. The base layout also
-  loads Microsoft Clarity for analytics. The artwork, audio and fonts need no external services at runtime.
+  loads Microsoft Clarity for analytics except on localhost and loopback addresses. The artwork, audio and fonts need no external services at runtime.
 
 ## 1. Build and deploy flow
 
@@ -113,7 +113,9 @@ nothing deploys from a feature branch.
 | Star catalog (generated, do not edit) | [`src/data/sky.json`](src/data/sky.json) ← [`scripts/make-sky-catalog.mjs`](scripts/make-sky-catalog.mjs) |
 | Amman's weather: the half-day it is for, fetching and caching, the snow rule, `?weather=` previews, the caption line | [`src/scripts/weather.ts`](src/scripts/weather.ts) |
 | Amman's weather in the sky: clouds, overcast, dust and fog tints, the veil over stars, lightning (both renderers) | [`src/scripts/sky/weather.ts`](src/scripts/sky/weather.ts) |
-| Amman at its real time of day (Temple of Hercules, King Abdullah I Mosque, the Abdali towers, the Roman Theatre, stone houses with their rooftops and balconies, trees behind them, minarets, beacons, pigeons, window lights; a color per time of day and the script that blends them, §3c) | [`src/components/Skyline.astro`](src/components/Skyline.astro) |
+| Amman at its real time of day, including the Citadel, church, King Abdullah I Mosque, Jordan Gate, Roman Theatre, hills and lighting (§3c) | [`src/components/Skyline.astro`](src/components/Skyline.astro) |
+| Abdali towers and boulevard, including the W and curved glass tower | [`src/components/Abdali.astro`](src/components/Abdali.astro) |
+| Moving traffic and street lights | [`src/components/AmmanRoad.astro`](src/components/AmmanRoad.astro) |
 | House of Wisdom diagram | [`src/components/Council.astro`](src/components/Council.astro) |
 | Blog schema and routes | [`src/content.config.ts`](src/content.config.ts), [`src/pages/blog/`](src/pages/blog/) |
 | Post-build checks | [`scripts/check-dist.mjs`](scripts/check-dist.mjs) |
@@ -351,12 +353,12 @@ The Solar System is turned so the Sun lies on the same side of Earth as the dayl
 `solar.ts` draws the planets with exaggerated sizes, the asteroid belt, rings and labels in
 the page language. The Sun has a local surface and corona map (`sun.webp`), animated prominences
 and a gradient fallback. The clouds on Earth are procedural. Amman has a separate weather
-layer. Its hills, illuminated towers and houses rise at different rates as the camera lands.
+layer. Its hills, towers and houses scroll together as a single SVG layer during the landing.
 
 ```text
 scroll ─► journey.ts: routeAt(scrollY) = position in stops (u)
-            │  eased (LAG 0.115 s)
-            ├─► place(stop, arrive, depart): CSS perspective(F) transform, opacity, --r, --a
+            │  eased (LAG 0.083 s)
+            ├─► place(stop, arrive, depart): CSS perspective(F) transform, opacity, --a
             │       (F = 0.72 × viewport width, the same focal length the stars use)
             └─► "camera" message per frame: z = STRIDE·F·along(u), speed, u, landing, skyline y
                      ▼
@@ -426,8 +428,8 @@ share per kind of stop; the hero's sets the beginning's length), `HOME_WEIGHT` (
 homecoming stage), `LAG` (camera easing); the beginning's timing is `sky/genesis.ts::GENESIS`, its
 nebula is `SHEETS`, `PALETTES`, `DEPTH` and `paint` in `sky/nebula.ts`; the arrive and
 depart paths are in `place`, a jump's duration is the `ms` line in `flyTo`, and the places'
-distances are `DISTANCE`. The parallax depths are the `--depth` and `calc(var(--px) * …)` values in
-`global.css` (the galaxy journey block). The idle drift's amplitudes are the `dz`, `dx`, `dy` lines
+distances are `DISTANCE`. The panel coordinates are in the `data-at` attributes in
+`ProfilePage.astro`, projected by `placeParts` in `journey.ts`. The idle drift's amplitudes are the `dz`, `dx`, `dy` lines
 in `sky/journey.ts::render`. The homecoming's
 zoom is `homeLevel`, `ZOOM` and `ECLIPTIC_TILT` in `sky/journey.ts`; the globe's colors are at the
 top of `sky/earth.ts`. In `src/scripts/sky/journey.ts`:
@@ -636,6 +638,9 @@ if the spelling differs (it's "Shedar", not "Schedar").
   deliberate for a personal site.
 - **The sky runs in a Web Worker** via `OffscreenCanvas`. Browsers without it fall back to the same
   renderer on the main thread, which is why `sky/renderer.ts` is imported in two places.
+  During flight, `paceBuffer` in `sky/journey.ts` lowers the sky canvas resolution when frames
+  consistently take too long and restores it as performance recovers. Text and the SVG skyline
+  stay at native resolution.
 - ⚠ **`src/data/sky.json` is generated.** Hand edits are lost the next time
   `scripts/make-sky-catalog.mjs` runs. It is BSD-3-Clause data (see Credits).
 - ⚠ **`fov` in `camera()` is the angle from the center of view to a screen corner,** not half of

@@ -100,7 +100,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
           {
             experience.map((role) => (
               <li class="role" data-stop="panel">
-                <div class="role-mark" data-part="visual" data-at="-0.30,0.19,0.4">
+                <div class="role-mark" data-part="visual" data-at="-0.30,-0.03,0.4">
                   {/* The bank's mark is a wide band inside a square image, so it gets more of the planet */}
                   <figure class:list={['moon', { wide: role.id === 'iiab' }]} style={`--brand:${BRAND[role.id]}`} aria-hidden="true">
                     <span class="planet"><Image src={role.logo} alt="" width={240} /></span>
@@ -175,7 +175,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
                       ))}
                     </div>
                   </div>
-                  {p.featured && <div class="council-wrap" data-part="visual" data-at="-0.29,0.23,0.3"><Council lang={lang} /></div>}
+                  {p.featured && <div class="council-wrap" data-part="visual" data-at="-0.29,0,0.3"><Council lang={lang} /></div>}
                 </article>
               ));
               return group[0].featured ? cards : (
@@ -195,7 +195,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
             degrees.map((d) => (
               <li class="degree-stop" data-stop="panel">
                 {/* Like a role: the university's planet and the years on one side, the degree on the other */}
-                <div class="role-mark" data-part="visual" data-at="-0.34,-0.28,0.4">
+                <div class="role-mark" data-part="visual" data-at="-0.30,-0.03,0.4">
                   <figure class:list={['moon', { deep: DEEP.has(d.org) }]} style={`--brand:${BRAND[d.org]}`} aria-hidden="true">
                     <span class="planet"><Image src={d.logo} alt="" width={240} /></span>
                   </figure>
@@ -214,7 +214,7 @@ const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, i) => rest.
           }
         </ol>
         <div class="certs-stop" data-stop="panel">
-          <div class="certs-group" data-part="visual" data-at="0.12,0,0">
+          <div class="certs-group" data-part="visual" data-at="-0.16,0,0">
             <h3 class="certs-title">{s.sections.certifications}</h3>
             <ul class="certs">
               {
