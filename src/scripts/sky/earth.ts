@@ -165,13 +165,16 @@ export function createGlobe(size: number, at: number, makeCanvas: (w: number, h:
       row = 0;
     },
     /**
-     * Paint the next rows; returns true once the globe is complete. Fewer at a time from the
-     * photographs, whose pixels cost more (Safari took about 25 ms for 48 of their rows, 8 for 14).
+     * Paint rows for about `budget` milliseconds (at least one row); returns true once the globe is
+     * complete. Timed rather than counted, because a row's cost varies tenfold: the photographs'
+     * pixels cost more than the drawn map's (Safari took about 25 ms for 48 of their rows), and a
+     * throttled laptop is several times slower again. A fixed count of rows once added up to 25 ms
+     * to every frame of the flight into "About me".
      */
-    step(rows = photos ? 10 : 48) {
+    step(budget = 4) {
       if (row >= size) return true;
-      const end = Math.min(size, row + rows);
-      for (; row < end; row++) {
+      const until = performance.now() + budget;
+      for (let first = true; row < size && (first || performance.now() < until); row++, first = false) {
         const y = 1 - (row + 0.5) / R;
         for (let col = 0; col < size; col++) {
           const x = (col + 0.5) / R - 1;

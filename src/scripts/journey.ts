@@ -324,6 +324,8 @@ export function startJourney() {
   let vw = 0, vh = 0, F = 1000, cy = 0, contactTop = 0, horizonFromContact = NaN, textFromContact = NaN;
   /** Scroll positions of the homecoming's stages, after the last stop. */
   let homeY: number[] = [];
+  /** Scroll positions of every stop and stage, in route order (routeAt runs every frame). */
+  let routeY: number[] = [];
   let sink: ((msg: JourneyMessage) => void) | null = null;
 
   // As the card grows, leave more space below it for the flight controls.
@@ -358,6 +360,7 @@ export function startJourney() {
     homeY = [];
     let at = stops[lastStop].y + (PACE * vh * (stops[lastStop].weight + HOME_WEIGHT)) / 2;
     for (let k = 0; k < HOME_STAGES.length; k++, at += PACE * vh * HOME_WEIGHT) homeY.push(Math.round(at));
+    routeY = [...stops.map((s) => s.y), ...homeY];
 
     // The sections become the scroll track. Their boundaries sit halfway between stops, shifted
     // half a screen so the header highlights the section of the stop being read
@@ -406,7 +409,7 @@ export function startJourney() {
   /** Position along the route, in stops (the homecoming's stages included), for a scroll position. */
   function routeAt(y: number) {
     if (y <= 0) return 0;
-    const ys = [...stops.map((s) => s.y), ...homeY];
+    const ys = routeY;
     for (let i = 0; i < ys.length - 1; i++) {
       if (y < ys[i + 1]) return i + (y - ys[i]) / (ys[i + 1] - ys[i]);
     }
@@ -474,6 +477,7 @@ export function startJourney() {
       p.el.style.opacity = opacity.toFixed(3);
       p.el.style.zIndex = String(Math.round(100 - (D / F) * 10));
       p.el.style.setProperty('--r', reveal.toFixed(3));
+      p.el.classList.toggle('is-away', opacity < 0.0005);
     }
     // Stops already passed stay above the ones ahead, since they are nearer. (No visibility
     // toggling: a hidden part couldn't take keyboard focus, which is how a far stop is reached)
@@ -536,6 +540,7 @@ export function startJourney() {
     st.setProperty('--r', reveal.toFixed(3));
     st.setProperty('--a', letters.toFixed(3));
     s.el.classList.toggle('is-settled', settled);
+    s.el.classList.toggle('is-away', opacity < 0.0005);
     return opacity;
   }
 
@@ -607,8 +612,12 @@ export function startJourney() {
   }
 
   // The scroll cue has done its job once the camera moves, and leaves before the hero does
+  let cueOpacity = '';
   function cue(u: number) {
-    if (scrollCue) scrollCue.style.opacity = (1 - smooth(0, GENESIS.hero[0] + 0.04, u)).toFixed(3);
+    const opacity = (1 - smooth(0, GENESIS.hero[0] + 0.04, u)).toFixed(3);
+    if (!scrollCue || opacity === cueOpacity) return;
+    cueOpacity = opacity;
+    scrollCue.style.opacity = opacity;
   }
 
   // The caption names where the camera is heading
@@ -617,10 +626,11 @@ export function startJourney() {
     const near = stops[Math.min(lastStop, Math.round(u))];
     const stage = Math.round(u) - lastStop - 1;
     const arrived = landing() > .35;
-    tools.hidden = u < .14 || arrived;
+    const hideTools = u < .14 || arrived;
+    if (tools.hidden !== hideTools) tools.hidden = hideTools;
     const section = near.section === 'hero' ? 'about' : near.section;
     if (read.hash !== '#' + section) read.hash = section;
-    if (contact && scrollY + vh * 1.5 > contactTop) {
+    if (contact && sy + vh * 1.5 > contactTop) {
       contact.style.setProperty('--descent', (1 - landing()).toFixed(3));
     }
     // Between the hero and the first title lies the beginning (sky/journey.ts::GENESIS)
@@ -681,7 +691,14 @@ export function startJourney() {
 
   // The camera follows the scroll position with a little lag, so wheel steps glide
   let target = 0, eased = 0, rate = 0, lastZ = 0, lastTime = 0, running = false;
-  const landing = () => clamp(1 - (contactTop - scrollY) / vh);
+  /**
+   * The scroll position, read once at the start of each frame, before any plane is moved. Reading
+   * scrollY after writing styles forces the browser to restyle and lay out the page on the spot;
+   * read three times a frame, between writes, it did that about four times a frame (Chrome trace,
+   * 2026-12-13).
+   */
+  let sy = 0;
+  const landing = () => clamp(1 - (contactTop - sy) / vh);
 
   interface Flight {
     y0: number;
@@ -710,7 +727,7 @@ export function startJourney() {
   const glide = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
   function send(z: number, speed: number) {
-    const top = contactTop - scrollY;
+    const top = contactTop - sy;
     sink?.({
       type: 'camera',
       z,
@@ -734,6 +751,8 @@ export function startJourney() {
       const k = flight.pace ? cruise(t) : glide(t);
       const y = flight.pace ? pacedY(flight.pace, k) : flight.y0 + (flight.y1 - flight.y0) * k;
       scrollTo({ top: y, behavior: 'instant' });
+      // The scroll just laid the page out, so this read is free
+      sy = scrollY;
       eased = target = routeAt(y);
       const z = flight.pace ? flightZ(eased) : flight.z0 + (flight.z1 - flight.z0) * k;
       const speed = (z - lastZ) / Math.max(.001, dt);
@@ -747,6 +766,8 @@ export function startJourney() {
       requestAnimationFrame(frame);
       return;
     }
+    sy = scrollY;
+    target = routeAt(sy);
     const before = eased;
     eased += (target - eased) * (1 - Math.exp(-dt / LAG));
     eased = throughBang(before, eased, dt);
@@ -775,10 +796,9 @@ export function startJourney() {
     requestAnimationFrame(frame);
   }
 
+  // The frame reads the position itself (see `sy`), so a scroll event only wakes it
   function onScroll() {
-    if (flight) return;
-    target = routeAt(scrollY);
-    wake();
+    if (!flight) wake();
   }
 
   /**
@@ -906,7 +926,7 @@ export function startJourney() {
   const takeOver = () => {
     if (!flight) return;
     flight = null;
-    target = routeAt(scrollY);
+    target = routeAt((sy = scrollY));
   };
   addEventListener('wheel', takeOver, { passive: true });
   addEventListener('touchstart', takeOver, { passive: true });
@@ -928,7 +948,7 @@ export function startJourney() {
   // Start where the reader was: an anchor in the address, or the place they reloaded at
   history.scrollRestoration = 'manual';
   layout();
-  eased = target = routeAt(scrollY);
+  eased = target = routeAt((sy = scrollY));
   const anchor = location.hash.slice(1);
   const memoryKey = `journey:${location.pathname}`;
   let saved = NaN;
@@ -942,7 +962,7 @@ export function startJourney() {
   const start = anchor ? targetFor(anchor) : reload && Number.isFinite(saved) ? saved : null;
   if (start !== null) {
     scrollTo({ top: start, behavior: 'instant' });
-    eased = target = routeAt(scrollY);
+    eased = target = routeAt((sy = scrollY));
   }
   render(eased, 0);
   lastZ = cameraZ(eased);
@@ -959,7 +979,7 @@ export function startJourney() {
       const y = targetFor(anchor);
       if (y === null || location.hash.slice(1) !== anchor) return;
       scrollTo({ top: y, behavior: 'instant' });
-      eased = target = routeAt(scrollY);
+      eased = target = routeAt((sy = scrollY));
       lastZ = cameraZ(eased);
       wake();
     });

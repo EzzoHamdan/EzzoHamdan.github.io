@@ -972,6 +972,14 @@ section h2 {
   }
 }
 
+/* The city's animations rest while it is out of view (Skyline.astro toggles in-view on the skyline
+   and city-in-view on its section): at the top of the page they were restyling and laying out the
+   hidden city every frame */
+.skyline:not(.in-view) :is(.beacon, .flock, .pigeon, .grove),
+section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
+  animation-play-state: paused;
+}
+
 /* An ellipse in eight steps, about 230 by 50 viewBox units */
 @keyframes flock {
   0% { translate: 0 0; }
@@ -1302,6 +1310,25 @@ section h2 {
 .journey [data-stop='title'].is-settled .glyph {
   transform: none;
   filter: drop-shadow(0 0 5px rgba(190, 205, 255, 0.3));
+}
+
+/* A card's reveal (--r, journey.ts::placeParts) is read only by the card's own mask. Registered
+   without inheritance, changing it every frame restyles the card alone, not every line of text in
+   it. */
+@property --r {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+/* A plane or part out of view (journey.ts sets is-away while it is fully transparent) keeps still:
+   the hero's twinkling stardust, the bobbing visuals and the council's pulses stop costing frames
+   while nobody can see them, and carry on where they were when they come back */
+.journey .is-away,
+.journey .is-away *,
+.journey .is-away *::before,
+.journey .is-away *::after {
+  animation-play-state: paused !important;
 }
 
 /* Content stops are scenes. Each [data-stop='panel'] is a see-through frame over the screen, and

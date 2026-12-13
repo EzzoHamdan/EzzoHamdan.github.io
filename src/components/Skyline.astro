@@ -1164,8 +1164,10 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   const svg = document.querySelector<SVGSVGElement>('.skyline');
   const scene = svg?.closest<HTMLElement>('section');
   if (svg?.dataset.looks) {
+    // Out of view, the city's animations rest (global.css)
     new IntersectionObserver(([entry]) => {
       svg.classList.toggle('in-view', entry.isIntersecting);
+      scene?.classList.toggle('city-in-view', entry.isIntersecting);
     }).observe(svg);
     // Eight hex digits (RGBA) per color, the looks in LOOKS order, separated by spaces
     const palettes = svg.dataset.looks.split(' ').map((run) =>

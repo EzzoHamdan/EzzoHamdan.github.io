@@ -196,6 +196,22 @@ function radialSprite(size: number, stops: [number, string, number][]): Canvas {
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 
+/**
+ * Stars and motes are drawn in groups of one color and one brightness, so the canvas state changes
+ * once per group instead of once per point. WebKit pays for every canvas call: setting the color
+ * and alpha for each of some 3,000 stars was most of the sky's cost there, and on a throttled
+ * laptop it held the sky near 25 fps (measured 2026-12-13). Brightness is kept in LEVELS steps on
+ * a square-root scale, finer than one step of 8-bit color for any star.
+ */
+const LEVELS = 64;
+const LEVEL_ALPHA = Float32Array.from({ length: LEVELS + 1 }, (_, k) => (k / LEVELS) ** 2);
+const level = (alpha: number) => Math.min(LEVELS, Math.round(Math.sqrt(alpha) * LEVELS));
+/** Star groups: color × brightness. */
+const GROUPS = STAR_COLORS.length * (LEVELS + 1);
+/** Warp streak groups: width (0.25 px steps from 0.7) × color × brightness. */
+const WIDTHS = 8;
+const STREAK_GROUPS = WIDTHS * GROUPS;
+
 export function createJourney(canvas: Canvas, _emit: (event: never) => void = () => {}) {
   const ctx = canvas.getContext('2d') as Ctx;
   const glows = STAR_COLORS.map((c) => softSprite(32, hex(c)));
@@ -280,6 +296,22 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let real = 0;
   let X = new Float32Array(0), Y = new Float32Array(0), D0 = new Float32Array(0), M = new Float32Array(0);
   let C = new Uint8Array(0), phase = new Float32Array(0);
+  // One frame's points in view, before they are drawn in groups: position, radius, magnitude and
+  // group (`key`); warp streaks from (x1, y1) to (x2, y2); `order` lists them group by group
+  let qx = new Float32Array(0), qy = new Float32Array(0), qr = new Float32Array(0), qm = new Float32Array(0);
+  let qk = new Uint16Array(0);
+  let sx1 = new Float32Array(0), sy1 = new Float32Array(0), sx2 = new Float32Array(0), sy2 = new Float32Array(0);
+  let sk = new Uint16Array(0);
+  let order = new Uint32Array(0);
+  const counts = new Uint32Array(STREAK_GROUPS + 1);
+
+  /** Order the first `n` points by group (a counting sort), so each group is drawn in one run. */
+  function byGroup(keys: Uint16Array, n: number, groups: number) {
+    counts.fill(0, 0, groups + 1);
+    for (let j = 0; j < n; j++) counts[keys[j] + 1]++;
+    for (let k = 0; k < groups; k++) counts[k + 1] += counts[k];
+    for (let j = 0; j < n; j++) order[counts[keys[j]]++] = j;
+  }
 
   function buildField() {
     // The hero's view: straight up from Amman, through a plain camera lens
@@ -320,6 +352,17 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       M[k] = 7.6 - 4.8 * Math.random() ** 2.5 + 5 * Math.log10(d / (10 * F));
       C[k] = Math.random() < 0.3 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.7 ? 2 : 3;
     }
+    qx = new Float32Array(n);
+    qy = new Float32Array(n);
+    qr = new Float32Array(n);
+    qm = new Float32Array(n);
+    qk = new Uint16Array(n);
+    sx1 = new Float32Array(n);
+    sy1 = new Float32Array(n);
+    sx2 = new Float32Array(n);
+    sy2 = new Float32Array(n);
+    sk = new Uint16Array(n);
+    order = new Uint32Array(Math.max(n, motes.length));
     drawnKey = '';
   }
 
@@ -529,8 +572,10 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
 
   // Projection of a tilted volume of stars around each luminous disc.
   // The nearest particles pass the lens faster than the plane of the arms.
+  // Twinkling motes are drawn grouped by brightness (see LEVELS), in the shared scratch arrays
   function clusters(g: Galaxy, x: number, y: number, size: number, light: number) {
     const c = Math.cos(g.angle), s = Math.sin(g.angle);
+    let n = 0;
     for (const p of motes) {
       const depth = p.y * (1 - g.tilt) + p.z;
       const k = size / (1 + depth * size / (F * 3.5));
@@ -538,11 +583,26 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const sx = x + k * (p.x * c - flat * s) + depth * dx;
       const sy = y + k * (p.x * s + flat * c) + depth * dy;
       if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
-      const r = p.size * clamp(k / 800, 0.55, 1.7);
-      ctx.globalAlpha = light * (0.3 + 0.18 * Math.sin(p.phase + clock * 1.4));
-      if (p.size > 1.27) ctx.drawImage(glint, sx - 5 * r, sy - 5 * r, 10 * r, 10 * r);
-      ctx.fillStyle = '#d4eaff';
-      ctx.fillRect(sx - r / 2, sy - r / 2, r, r);
+      const lv = level(light * (0.3 + 0.18 * Math.sin(p.phase + clock * 1.4)));
+      if (!lv) continue;
+      qx[n] = sx;
+      qy[n] = sy;
+      qr[n] = p.size * clamp(k / 800, 0.55, 1.7);
+      qm[n] = p.size;
+      qk[n++] = lv;
+    }
+    byGroup(qk, n, LEVELS + 1);
+    ctx.fillStyle = '#d4eaff';
+    let current = -1;
+    for (let j = 0; j < n; j++) {
+      const i = order[j];
+      if (qk[i] !== current) {
+        current = qk[i];
+        ctx.globalAlpha = LEVEL_ALPHA[current];
+      }
+      const r = qr[i];
+      if (qm[i] > 1.27) ctx.drawImage(glint, qx[i] - 5 * r, qy[i] - 5 * r, 10 * r, 10 * r);
+      ctx.fillRect(qx[i] - r / 2, qy[i] - r / 2, r, r);
     }
   }
 
@@ -605,6 +665,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     const warp = smooth(1.2 * F, 9 * F, Math.abs(speed));
     const lag = speed * EXPOSURE;
     ctx.lineCap = 'round';
+    // First where each star in view is and how bright, then the drawing, group by group (LEVELS)
+    let n = 0;
+    let streaks = 0;
     for (let i = 0; i < X.length; i++) {
       // Stars that fall behind the camera come around again far ahead
       let d = (D0[i] - near - z - dz) % span;
@@ -636,32 +699,82 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
           x2 = x + ((x2 - x) * MAX_STREAK) / len;
           y2 = y + ((y2 - y) * MAX_STREAK) / len;
         }
-        if (len > 1.5) {
-          ctx.globalAlpha = alpha * 0.55 * warp;
-          ctx.strokeStyle = STAR_COLORS[color];
-          ctx.lineWidth = Math.max(0.7, r * 0.9);
-          ctx.beginPath();
-          ctx.moveTo(x2, y2);
-          ctx.lineTo(x, y);
-          ctx.stroke();
+        const lv = level(alpha * 0.55 * warp);
+        if (len > 1.5 && lv) {
+          sx1[streaks] = x2;
+          sy1[streaks] = y2;
+          sx2[streaks] = x;
+          sy2[streaks] = y;
+          // Width in 0.25 px steps from 0.7
+          const width = Math.min(WIDTHS - 1, Math.round((Math.max(0.7, r * 0.9) - 0.7) * 4));
+          sk[streaks++] = (width * STAR_COLORS.length + color) * (LEVELS + 1) + lv;
         }
       }
+      qx[n] = x;
+      qy[n] = y;
+      qr[n] = r;
+      qm[n] = m;
+      qk[n++] = color * (LEVELS + 1) + level(alpha);
+    }
 
-      ctx.globalAlpha = alpha;
+    // The streaks, behind every star
+    if (streaks) {
+      byGroup(sk, streaks, STREAK_GROUPS);
+      let current = -1;
+      for (let j = 0; j < streaks; j++) {
+        const i = order[j];
+        const key = sk[i];
+        if (key !== current) {
+          current = key;
+          const lv = key % (LEVELS + 1);
+          const rest = (key - lv) / (LEVELS + 1);
+          ctx.globalAlpha = LEVEL_ALPHA[lv];
+          ctx.strokeStyle = STAR_COLORS[rest % STAR_COLORS.length];
+          ctx.lineWidth = 0.7 + Math.floor(rest / STAR_COLORS.length) * 0.25;
+        }
+        ctx.beginPath();
+        ctx.moveTo(sx1[i], sy1[i]);
+        ctx.lineTo(sx2[i], sy2[i]);
+        ctx.stroke();
+      }
+    }
+
+    byGroup(qk, n, GROUPS);
+    let current = -1;
+    let color = -1;
+    for (let j = 0; j < n; j++) {
+      const i = order[j];
+      const key = qk[i];
+      const lv = key % (LEVELS + 1);
+      if (key !== current) {
+        current = key;
+        ctx.globalAlpha = LEVEL_ALPHA[lv];
+        const c = (key - lv) / (LEVELS + 1);
+        if (c !== color) {
+          color = c;
+          ctx.fillStyle = STAR_COLORS[color];
+        }
+      }
+      const x = qx[i];
+      const y = qy[i];
+      const r = qr[i];
+      const m = qm[i];
       if (m < .7) {
+        // The brightest few: beams and a glint, then the group's own state again
         const beam = (1.65 - m) * 4;
+        const alpha = LEVEL_ALPHA[lv];
         ctx.globalAlpha = alpha * .38;
         ctx.fillStyle = '#cceaff';
-        ctx.fillRect(x-beam,y-.35,2*beam,.7);
-        ctx.fillRect(x-.35,y-beam,.7,2*beam);
+        ctx.fillRect(x - beam, y - .35, 2 * beam, .7);
+        ctx.fillRect(x - .35, y - beam, .7, 2 * beam);
         ctx.globalAlpha = alpha;
-        ctx.drawImage(glint,x-18,y-18,36,36);
+        ctx.drawImage(glint, x - 18, y - 18, 36, 36);
+        ctx.fillStyle = STAR_COLORS[color];
       }
       if (m < 2.2) {
         const g = Math.min(44, r * 8);
         ctx.drawImage(glows[color], x - g / 2, y - g / 2, g, g);
       }
-      ctx.fillStyle = STAR_COLORS[color];
       if (r < 1) ctx.fillRect(x - r, y - r, r * 2, r * 2);
       else {
         ctx.beginPath();
@@ -710,8 +823,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       starlight = LOOKS.reduce((sum, k) => sum + STARLIGHT[k] * light[k], 0);
       drawnKey = '';
     }
-    // Prepare the homecoming a little at a time, long before it is needed
-    if (globe.busy && u > .5) globe.step();
+    // Prepare the homecoming a little at a time, long before it is needed: a thin slice of each
+    // frame while the camera moves, more while it rests, and whatever it takes once Earth is near
+    if (globe.busy && u > .5) globe.step(u > lastStop - 1 ? 12 : Math.abs(speed) > 1 ? 1.5 : 3);
     // The beginning's gas and the galaxies, prepared ahead while the reader is still at the hero
     if (!nebula.ready) nebula.step();
     prepareGalaxies();
@@ -745,7 +859,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       drawnKey = 'covered';
       return;
     }
-    const moving = Math.abs(speed) > 1 || meteors.active() || globe.busy || leaned || weatherScene.busy();
+    // A globe still being painted counts only once it is on screen
+    const moving = Math.abs(speed) > 1 || meteors.active() || (globe.busy && L > 0.1) || leaned || weatherScene.busy();
     leaned = false;
     const key = `${z.toFixed(1)}|${speed.toFixed(0)}|${home.toFixed(4)}|${end.toFixed(4)}|${w}|${h}`;
     // While only the slow drift moves, half the frame rate is plenty
