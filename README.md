@@ -100,7 +100,7 @@ nothing deploys from a feature branch.
 | Sky, the dome: atmosphere colors, drawing, twinkle, scroll dimming, shooting-star rate, wishes | [`src/scripts/sky/renderer.ts`](src/scripts/sky/renderer.ts) (runs in [`worker.ts`](src/scripts/sky/worker.ts)) |
 | Galaxy journey, page side: stops, scroll track, plane choreography, the camera, nav and focus | [`src/scripts/journey.ts`](src/scripts/journey.ts) |
 | Galaxy journey, sky side: star field, galaxies, warp, takeoff and landing | [`src/scripts/sky/journey.ts`](src/scripts/sky/journey.ts) (same worker) |
-| Galaxy portraits (Andromeda, Triangulum, Whirlpool, Sombrero, Milky Way) and the Sun's place in the Milky Way | [`src/scripts/sky/galaxies.ts`](src/scripts/sky/galaxies.ts) |
+| Galaxy portraits (Andromeda, Triangulum, Messier 82, Sombrero, Milky Way) and the Sun's place in the Milky Way | [`src/scripts/sky/galaxies.ts`](src/scripts/sky/galaxies.ts) |
 | The nebula gas after the Big Bang: clouds painted from warped noise, the sheets the camera flies through, newborn stars | [`src/scripts/sky/nebula.ts`](src/scripts/sky/nebula.ts) |
 | The globe at the end (lit for the moment the sky starts; drawn map first, photographs once fetched) | [`src/scripts/sky/earth.ts`](src/scripts/sky/earth.ts) |
 | The globe's photographs (NASA, public domain; 2048 × 1024, see Credits) | [`src/assets/earth/`](src/assets/earth/) |
@@ -237,7 +237,7 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 | --- | --- | --- | --- |
 | `hero` | The moonrise fades into the first light, the Big Bang and cosmic dawn | "13.8 billion years ago" | Black, then the blast's embers |
 | `about` | The Sombrero, its dust lane edge-on | 31 million light-years | Amber |
-| `experience` | The Whirlpool and its companion NGC 5195 | 28 million | Magenta |
+| `experience` | Messier 82, the Cigar galaxy and its starburst outflows | 12 million | Rose |
 | `projects` | The Triangulum galaxy | 2.7 million | Teal |
 | `education` | Andromeda, al-Sufi's "little cloud", with M32 and M110 | 2.5 million | Violet |
 | *(after the last stop)* | The homecoming, below | 100,000 light-years, 4 light-hours, 22,000 km | Space, then Amman's sky |
@@ -246,7 +246,9 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes
 from local WebP files as the camera approaches. `galaxies.ts` draws a fallback if loading fails.
-Nearby stars have their own projected depth. The caption names each galaxy and shows the
+The sky gradient picks up each galaxy’s color as the camera approaches and blends into the next
+one using the same position on the return trip. `node scripts/paint-space.mjs` rebuilds the local
+maps, including M82’s two cones of glowing gas. Nearby stars have their own projected depth. The caption names each galaxy and shows the
 distance from Earth, which counts down on a log scale between places (`journey.ts::distanceAt`, units from
 millions of light-years down to km in `formatDistance`), slowest at each stop.
 
@@ -876,7 +878,7 @@ if the spelling differs (it's "Shedar", not "Schedar").
   skipped it were removed; scrolling up is still quicker everywhere else (`REWIND`).
 - **Farthest galaxy first** (2026-10-12, owner's request): the first order (Andromeda outward to
   the Sombrero) read as flying away from home. Distances from McQuinn et al. 2016 for the Sombrero
-  (31 million light-years) and the Whirlpool (28 million).
+  (31 million light-years) and [NASA’s Hubble catalog](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-82/) for Messier 82 (12 million).
 - **Amman lit, not in silhouette** (2026-10-13, owner's request with photographs): the dark
   skyline read as "wacky". The city is now limestone lit gold by the first sun from the east,
   with its real landmarks drawn from the photos, under a sky that still holds the night. The

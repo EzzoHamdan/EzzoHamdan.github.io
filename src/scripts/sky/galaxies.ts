@@ -8,7 +8,7 @@
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
 type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
-export type GalaxyKind = 'andromeda' | 'triangulum' | 'whirlpool' | 'sombrero' | 'milkyway';
+export type GalaxyKind = 'andromeda' | 'triangulum' | 'cigar' | 'sombrero' | 'milkyway';
 
 /** Sprite size in pixels; every galaxy is centered in it. */
 export const SPRITE = 1024;
@@ -56,7 +56,7 @@ function seeded(seed: number) {
 export function paintGalaxy(kind: GalaxyKind, makeCanvas: (w: number, h: number) => Canvas): Canvas {
   const canvas = makeCanvas(SPRITE, SPRITE);
   const g = canvas.getContext('2d') as Ctx;
-  const rnd = seeded(['andromeda', 'triangulum', 'whirlpool', 'sombrero', 'milkyway'].indexOf(kind) * 7919 + 17);
+  const rnd = seeded(['andromeda', 'triangulum', 'cigar', 'sombrero', 'milkyway'].indexOf(kind) * 7919 + 17);
   const gauss = () => {
     let u = 0;
     while (!u) u = rnd();
@@ -173,24 +173,26 @@ export function paintGalaxy(kind: GalaxyKind, makeCanvas: (w: number, h: number)
     light();
     bulge(R * 0.2, OLD, 0.5);
     bulge(R * 0.05, WHITE, 0.9);
-  } else if (kind === 'whirlpool') {
-    // M51: the grand-design spiral, face-on, with dust along the inner edge of both arms and its
-    // companion NGC 5195 at the end of one arm
-    angle = 0.25;
-    const r = R * 0.82;
-    plane(0.88);
-    disk(1600, r * 0.35, r * 1.05, (x, y) => glow(x, y, between(8, 20), WARM, 0.026));
-    arms(3600, 2, r, 0.24, 2.8 * Math.PI, 0.07, 0, (x, y, along) => armLight(x, y, along > 0.25 ? YOUNG : WARM, 0.9));
-    arms(90, 2, r, 0.24, 2.8 * Math.PI, 0.06, 0, (x, y) => glow(x, y, between(2, 4.5), PINK, 0.4));
+  } else if (kind === 'cigar') {
+    // M82: blue-white stars along a narrow disk and two cones of red gas.
+    angle = 0.43;
+    plane(1);
+    for (let i = 0; i < 2200; i++) {
+      const height = rnd() ** 1.8;
+      const x = (0.06 + 0.32 * height) * gauss();
+      if (Math.abs(x) > 0.9) continue;
+      glow(R * x, R * height * (rnd() < 0.5 ? -1 : 1), between(4, 17), '255,43,84', 0.12 * (1 - height));
+    }
+    plane(0.21);
+    disk(3400, R * 0.32, R, (x, y) => armLight(x, y, BLUE_WHITE, 0.95));
+    bulge(R * 0.57, WARM, 0.8);
     dust();
-    arms(1300, 2, r * 0.97, 0.24, 2.8 * Math.PI, 0.035, -0.17, (x, y) => glow(x, y, between(4, 9), WHITE, 0.17));
+    for (let i = 0; i < 500; i++) {
+      const x = between(-R, R);
+      glow(x, 30 * Math.sin(x / 52) + gauss() * 18, between(6, 20), WHITE, 0.22);
+    }
     light();
-    bulge(r * 0.36, OLD, 0.6);
-    bulge(r * 0.1, WHITE, 1);
-    // NGC 5195, where the first arm ends
-    const end = 2.8 * Math.PI;
-    glow(r * 1.17 * Math.cos(end), r * 1.17 * Math.sin(end), r * 0.22, OLD, 0.75);
-    glow(r * 1.17 * Math.cos(end), r * 1.17 * Math.sin(end), r * 0.06, WHITE, 0.9);
+    bulge(R * 0.16, WHITE, 1);
   } else if (kind === 'sombrero') {
     // M104: seen nearly edge-on, a huge glowing bulge and halo cut by a dark dust lane, with a
     // bright rim of stars around it

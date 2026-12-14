@@ -33,7 +33,6 @@ function turbulence(x, y, octaves = 7) {
 // Unit radius corresponds to GALAXY_RADIUS in the flight renderer.
 const discs = {
   sombrero: [-0.18, 0.166, 0, [1.06, 0.8, 0.52]],
-  whirlpool: [0.25, 0.87, 0.24, [0.58, 0.62, 1.25]],
   triangulum: [0.5, 0.64, 0.33, [0.31, 0.87, 1.22]],
   andromeda: [-0.62, 0.3, 0.135, [0.52, 0.65, 1.28]],
   milkyway: [-0.35, 0.68, 0.2, [0.46, 0.63, 1.1]],
@@ -43,20 +42,18 @@ async function galaxy(name, [angle, tilt, pitch, color]) {
   const side = 1440;
   const data = new Uint8ClampedArray(side * side * 3);
   const broad = name === 'triangulum',
-    ring = name === 'sombrero',
-    pair = name === 'whirlpool';
-  const size = pair ? 0.82 : 1;
+    ring = name === 'sombrero';
   for (let j = 0; j < side; j++)
     for (let i = 0; i < side; i++) {
-      const u = ((i / side - 0.5) * 2.5) / size,
-        v = ((j / side - 0.5) * 2.5) / size;
+      const u = (i / side - 0.5) * 2.5,
+        v = (j / side - 0.5) * 2.5;
       const x = u * cos(angle) + v * sin(angle);
       const y = (v * cos(angle) - u * sin(angle)) / tilt;
       const r = sqrt(x * x + y * y);
       const h = sqrt(x * x + ((y * tilt) / 0.76) ** 2);
-      if (!pair && h > 1.45 && r > 1.26) continue;
+      if (h > 1.45 && r > 1.26) continue;
       const offset = (j * side + i) * 3;
-      const fade = ease(clamp((1.24 / size - Math.max(abs(u), abs(v))) * 5));
+      const fade = ease(clamp((1.24 - Math.max(abs(u), abs(v))) * 5));
       const add = (light, red, green, blue) => {
         const a = light * fade;
         data[offset] += red * a;
@@ -74,7 +71,7 @@ async function galaxy(name, [angle, tilt, pitch, color]) {
         const gas = turbulence(tx, ty);
         const clumps = turbulence(tx * 5 + gas, ty * 5 - gas, 5);
         const ripple = (0.24 * gas + 0.068 * clumps) * (broad ? 2 : 1);
-        const a = angle - log(r + 0.023) / (pitch || 1) - (pair ? 2.8 * PI : 2.4 * PI) + ripple;
+        const a = angle - log(r + 0.023) / (pitch || 1) - 2.4 * PI + ripple;
         const arm = ring ? 0.42 + 0.26 * cos(38 * r + gas * 3) : cos(2 * a);
         const main = exp((arm - 1) * (broad ? 2 : 3.6));
         const branch = ring ? 0.2 : 0.39 * exp((cos(4 * a - 1 + 2 * gas) - 1) * 2.2);
@@ -95,10 +92,6 @@ async function galaxy(name, [angle, tilt, pitch, color]) {
         add(55 * exp(-3 * r) * grain * occlusion, 1, 0.76, 0.55);
       }
       add((halo + core) * grain * occlusion, 1, 0.78, 0.55);
-      if (pair) {
-        const d = sqrt((x + 0.98) ** 2 + (y - 0.68) ** 2);
-        add((150 * exp(-10 * d) + 460 * exp(-44 * d)) * grain, 1, 0.8, 0.59);
-      }
       if (name === 'andromeda') {
         add(
           235 * exp(-40 * Math.hypot(u - 0.18, v - 0.13)) + 155 * exp(-20 * Math.hypot(u + 0.39, v + 0.51)),
@@ -109,6 +102,46 @@ async function galaxy(name, [angle, tilt, pitch, color]) {
       }
     }
   await save(name, data, side);
+}
+
+// M82, an edge-on starburst. Sample the outflow in expanding coordinates
+// so the same filament can be followed from the nucleus into either lobe.
+async function cigar() {
+  seed = 82;
+  const side = 1600, angle = 0.43;
+  const data = new Uint8ClampedArray(side * side * 3);
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      const u = (i / side - 0.5) * 2.5, v = (j / side - 0.5) * 2.5;
+      const x = u * cos(angle) + v * sin(angle), y = v * cos(angle) - u * sin(angle);
+      const z = abs(y), d = abs(x);
+      if (z > 1.1 || d > 1.22) continue;
+      const fade = ease(clamp((1.22 - Math.max(abs(u), abs(v), d)) * 4));
+      const gas = turbulence(8*x+23, 9*y+6);
+      const dust = turbulence(29*x+gas, 44*y+gas);
+      const knots = turbulence(130*x+dust, 128*y-gas, 4);
+      const grain = random();
+      const lane = abs(y + .016 * gas + .012 * dust + .03 * sin(5*x));
+      const body = Math.hypot(x, 5 * lane);
+      const old = 100 * exp(-3.4 * Math.hypot(x, 2.8*y)) * (.68 + grain*.62);
+      const young = 152 * exp(-2.8 * body + .66 * gas + .65 * dust + .54 * knots)
+        * (.39 + 1.45 * grain ** 3 + 6 * grain ** 34);
+      const burst = 315 * exp(-6.6 * body + .9 * dust + .36 * knots);
+      const absorption = 1 - .91 * ease(clamp(.27 + gas * .92 - .87 * dust + .24 * knots))
+        * exp(-7 * lane);
+      const disc = (old + young + burst) * absorption;
+      const windX = (x + .042 * gas + .013 * dust + .12*y) / (.13 + .51*z);
+      const threads = turbulence(10*windX, y*4+21) + .52*turbulence(35*windX, y*13);
+      const cone = exp(-1.32 * windX**2) + .55 * exp(-13 * (abs(windX)-.78)**2);
+      const outflow = 139 * cone * exp(-3.35*z + 1.42*threads + .6*gas + .76*dust + .45*knots)
+        * ease(clamp((1.07-z)*3)) * (.71 + grain*.53);
+      const embers = 100 * exp(-5*body + 1.5*knots) * clamp(.05 + .8*dust);
+      const offset = (j * side + i) * 3;
+      data[offset] = (disc * .81 + burst*.26 + outflow + embers) * fade;
+      data[offset+1] = (disc * .88 + burst*.12 + outflow*.145 + embers*.26) * fade;
+      data[offset+2] = (disc * 1.13 + outflow*.34 + embers*.16) * fade;
+    }
+  await save('cigar', data, side);
 }
 
 // An additive portrait of the Sun. Map the turbulence over a sphere so
@@ -174,3 +207,4 @@ async function save(name, data, side) {
 }
 for (const entry of Object.entries(discs)) await galaxy(...entry);
 await sun();
+await cigar();

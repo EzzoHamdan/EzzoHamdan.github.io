@@ -141,7 +141,7 @@ const HOME_WEIGHT = 1.12;
 const CAPTIONS = {
   en: {
     about: 'The Sombrero galaxy',
-    experience: 'The Whirlpool galaxy',
+    experience: 'Messier 82, the Cigar galaxy',
     projects: 'The Triangulum galaxy',
     education: 'Andromeda, al-Sufi’s “little cloud”',
     genesis: 'The beginning',
@@ -151,7 +151,7 @@ const CAPTIONS = {
   },
   ar: {
     about: 'مجرة القبعة المكسيكية',
-    experience: 'مجرة الدوامة',
+    experience: 'مجرة السيجار، مسييه ٨٢',
     projects: 'مجرة المثلث',
     education: 'المرأة المسلسلة، «اللطخة السحابية» عند الصوفي',
     genesis: 'البداية',
@@ -186,14 +186,14 @@ export function ammanNow(lang: 'en' | 'ar') {
 /**
  * How far from Earth each place on the route is, in light-years. The galaxies come farthest
  * first, so the whole journey is a return home: the Sombrero (31 million, McQuinn et al. 2016),
- * the Whirlpool (28 million, same survey), Triangulum (2.7 million), Andromeda (2.5 million), then
+ * Messier 82 (12 million, NASA Hubble catalog), Triangulum (2.7 million), Andromeda (2.5 million), then
  * the Milky Way seen whole, the Solar System from a few light-hours out, and Earth from about
  * 22,000 km.
  */
 const LIGHT_YEAR_KM = 9.4607e12;
 const DISTANCE: Record<string, number> = {
   about: 31e6,
-  experience: 28e6,
+  experience: 12e6,
   projects: 2.7e6,
   education: 2.5e6,
   milkyway: 1e5,

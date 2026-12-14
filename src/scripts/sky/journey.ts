@@ -88,9 +88,9 @@ const MAX_STREAK = 135;
 // Farthest first, so the journey is a return home (distances in journey.ts::DISTANCE)
 // Bearing and inclination match the baked discs in scripts/paint-space.mjs.
 const DESTINATIONS: Record<string, Pick<Galaxy, 'kind' | 'east' | 'south' | 'angle' | 'tilt' | 'tint'>> = {
-  about: { kind: 'sombrero', angle: -0.18, tilt: 0.166, east: 0.21, south: -0.05, tint: [168, 124, 64] },
-  experience: { kind: 'whirlpool', angle: 0.25, tilt: 0.87, east: -0.19, south: -0.19, tint: [160, 64, 136] },
-  projects: { kind: 'triangulum', angle: 0.5, tilt: 0.64, east: 0.18, south: -0.22, tint: [44, 124, 168] },
+  about: { kind: 'sombrero', angle: -0.18, tilt: 0.166, east: 0.21, south: -0.05, tint: [198, 126, 32] },
+  experience: { kind: 'cigar', angle: 0.43, tilt: 0.21, east: -0.17, south: -0.225, tint: [202, 38, 78] },
+  projects: { kind: 'triangulum', angle: 0.5, tilt: 0.64, east: 0.18, south: -0.22, tint: [17, 144, 168] },
   education: { kind: 'andromeda', angle: -0.62, tilt: 0.3, east: -0.175, south: 0.07, tint: [92, 74, 178] },
 };
 /** How much each stage of the homecoming zooms in on the next. */
@@ -606,11 +606,24 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     }
   }
 
-  function drawSpace(fade: number) {
+  // Let the same light that surrounds the nucleus spill across the sky.
+  // Blend by distance along the route, so reversing a scroll retraces the
+  // colors. Reuse the sky fill to avoid an extra full-screen canvas layer.
+  function reflectedLight(camera: number, fade: number) {
+    const light = [0, 0, 0];
+    for (const g of galaxies) {
+      const arrive = smooth(g.first - 1.18, g.first + 0.18, camera);
+      const leave = smooth(g.last - 0.18, g.last + (g.last === lastStop ? 1 : 1.18), camera);
+      const strength = fade * arrive * (1 - leave) * (0.72 + 0.28 * smooth(g.first, g.last, camera));
+      for (let i = 0; i < 3; i++) light[i] += strength * g.tint[i];
+    }
+    return light;
+  }
+
+  function drawSpace(camera: number, fade: number) {
     // Project a fixed bearing from the same eased camera as the star field.
     // Compress intergalactic distances logarithmically so a galaxy remains
     // visible across its section. Reverse travel retraces the same path.
-    const camera = home > 0 ? lastStop + home : z / stride;
     const portrait = w < h;
     const reach = Math.min(w * (portrait ? 1.1 : 0.73), h * 1.14);
     ctx.save();
@@ -643,7 +656,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         ]);
         tintSprites.set(g.kind, tint);
       }
-      const r = size * 0.82;
+      const r = size * 1.18;
       ctx.globalAlpha = alpha;
       ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
       ctx.drawImage(disc, x - size / 2, y - size / 2, size, size);
@@ -875,10 +888,14 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       if (genesis) drawGenesis(glow, 0, 1, dt, intact);
       return;
     }
+    const camera = home > 0 ? lastStop + home : z / stride;
+    const galaxyLight = born * cosmos * (1 - pre) * (1 - 0.32 * flightDim);
+    const spill = reflectedLight(camera, galaxyLight);
+    const space = (base: number[], amount: number) => base.map((v, i) => v + amount * spill[i]);
     // Amman's weather tints its sky as the camera comes down into it
     const [top, low] = weatherSky(
-      mix(mix(SPACE[0], descent[0], pre), homeSky[0], landed),
-      mix(mix(SPACE[1], descent[1], pre), homeSky[1], landed),
+      mix(mix(space(SPACE[0], 0.046), descent[0], pre), homeSky[0], landed),
+      mix(mix(space(SPACE[1], 0.155), descent[1], pre), homeSky[1], landed),
       weather,
       light,
       Math.max(0.5 * pre, landed),
@@ -901,7 +918,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.translate(-cx, -cy);
     }
     // Galaxies and their color dim in a fast flight (a jump), so they never flash past
-    drawSpace(born * cosmos * (1 - pre) * (1 - 0.32 * flightDim));
+    drawSpace(camera, galaxyLight);
     // Home fades into Amman's sky as the city comes into view; by day the stars go with it
     const homeFade = 1 - smooth(.09, .56, end);
     drawHomeBack(L, homeFade);
