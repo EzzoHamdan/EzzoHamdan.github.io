@@ -779,17 +779,17 @@ function rectPath(rects: number[][]) {
 }
 
 // A second composition in the same illustration. With the viewBox centered
-// on 300..1140, place the ancient and modern hills behind the theatre.
-// Transforms apply outside the landmark's own local coordinates.
+// on 300..1140, let the theatre and Abdali continue past the edges.
+// Scale each landmark uniformly so domes and towers keep their proportions.
 const phoneBox = { x: 300, y: -75, width: 840, height: 580 };
 const portrait = new Map([
-  [gateLayer, 'translate(-21px,-88px) scale(1.03,1.29)'],
-  [abdaliLayer, 'translate(372px,4px) scale(.54,.96)'],
-  [citadelLayer, 'translate(261px,-16px) scale(.76,.93)'],
-  [churchLayer, 'translate(241px,-17px) scale(.74,1.04)'],
-  [mosqueLayer, 'translate(110px,-38px) scale(.95,1)'],
-  [eastLayer, 'translate(88px,16px)'],
-  [theatreLayer, 'translate(270px,49px) scale(.66,.76)'],
+  [gateLayer, 'translate(-122px,-56px) scale(1.2)'],
+  [abdaliLayer, 'translateX(48px)'],
+  [citadelLayer, 'translate(221px,18px) scale(.8)'],
+  [churchLayer, 'translate(202px,46px) scale(.78)'],
+  [mosqueLayer, 'translate(124px,-17px) scale(.92)'],
+  [eastLayer, 'translate(80px,10px)'],
+  [theatreLayer, 'translate(150px,21px) scale(.91)'],
 ]);
 // Only two small, independently composited cars cross the phone view.
 const drive = Array.from({ length: 21 }, (_, i) => {
@@ -909,6 +909,8 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   <defs>
     <linearGradient id="valley-air" x2="0" y2="1">
       <stop stop-color="var(--air)" stop-opacity="0" />
+      <stop offset=".08" stop-color="var(--air)" stop-opacity=".025" />
+      <stop offset=".32" stop-color="var(--air)" stop-opacity=".42" />
       <stop offset=".51" stop-color="var(--air)" stop-opacity=".64" />
       <stop offset=".77" stop-color="var(--air)" stop-opacity=".96" />
       <stop offset="1" stop-color="var(--air)" stop-opacity="0" />
@@ -1042,8 +1044,10 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
         class:list={['city-plane', { 'street-shade': index === shadeLayer }]}
         style={`--depth:${l.depth}px${l.portrait ? ';--portrait:' + l.portrait : ''}`}
       >
-        {index === gateLayer && <rect class="valley" width={W} height="295" fill="url(#valley-air)" />}
-        {index === citadelLayer && <rect class="valley" y="-52" width={W} height="356" fill="url(#valley-air)" />}
+        {/* Keep the transparent start of both fog banks inside the skyline viewBox. */}
+        {(index === gateLayer || index === citadelLayer) && (
+          <rect class="valley" width={W} height={index === gateLayer ? 295 : 304} fill="url(#valley-air)" />
+        )}
         <g transform={l.transform} id={index === streetLayer ? 'street' : index === hillsideLayer ? 'hillside' : undefined}>
           {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
           {l.caps && <path class="snowcap" d={l.caps} />}

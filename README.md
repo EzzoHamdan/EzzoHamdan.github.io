@@ -449,12 +449,14 @@ galaxy's look is defined in `scripts/paint-space.mjs` and its fallback in `galax
 
 ### 3c. Amman at its real time of day
 
-In portrait at widths up to 720px, `Skyline.astro` uses a second viewBox and a transform
-per landmark to fit the historic hill, Sixth Circle and Abdali above a terrace of nearer houses.
+In portrait at widths up to 720px, `Skyline.astro` uses a second viewBox and scales each
+landmark uniformly. The Roman Theatre and Abdali extend past the edges of the frame,
+leaving room around the mosque and Sixth Circle towers.
 The compact camera caches the horizon. The SVG stays still while two cars cross the road
 on separate layers using the curve from [`boulevard.ts`](src/lib/boulevard.ts). Reduced
 motion leaves the road clear. Preview the fog with `?weather=fog#contact`. Its depth comes
-from two banks between hills and towers and softer wisps over the foreground.
+from two banks between hills and towers and softer wisps over the foreground. Keep the
+transparent top of each bank inside both viewBoxes so the mist fades into the sky.
 
 
 The last scene (`#contact`) shows Amman as it is right now (owner's request, 2026-11-07): night,
