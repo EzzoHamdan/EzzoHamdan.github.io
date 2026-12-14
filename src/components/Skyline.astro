@@ -1,6 +1,7 @@
 ---
 import Abdali from './Abdali.astro';
 import AmmanRoad from './AmmanRoad.astro';
+import RomanTheatre from './RomanTheatre.astro';
 import { LOOKS, type Look } from '../scripts/sky/astro';
 
 // Amman at first light, the last scene of the page: the low sun from the east (the left) lights
@@ -622,41 +623,7 @@ layer();
 row(jofeh, 0, 620, [13, 28, 10, 24], 14, nearA);
 minaret(96, jofeh(96) + 4, 34, 0.14);
 layer();
-kind = 'flood';
-{
-  const cx = 300;
-  const cy = 418;
-  // Seats: many thin rows, each a lit tread and a shaded riser, in three blocks split by two
-  // walkways (a wider riser), the way the real cavea is divided
-  const tiers = 24;
-  const rx = (k: number) => 52 + k * 6;
-  const ry = (k: number) => rx(k) * 0.24;
-  const lift = 2.6;
-  for (let k = tiers; k >= 1; k--) {
-    const outer = arc(cx, cy - k * lift, rx(k), ry(k));
-    const inner = arc(cx, cy - (k - 1) * lift, rx(k - 1), ry(k - 1)).reverse();
-    const walkway = k === 9 || k === 17;
-    poly(walkway ? '#a98f80' : k % 2 ? 'url(#amman-tread)' : 'url(#amman-riser)', [...outer, ...inner]);
-  }
-  poly('#e8d4b1', arc(cx, cy, rx(0), ry(0)));
-  // Stairways climbing the seats, and the arched entrances through the top
-  for (const a of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-    const t = Math.PI - a * Math.PI;
-    line('rgba(150, 120, 105, 0.55)', 1, Array.from({ length: tiers + 1 }, (_, k) => [cx + rx(k) * Math.cos(t), cy - k * lift - ry(k) * Math.sin(t)]));
-  }
-  line('rgba(120, 95, 85, 0.55)', 1.2, arc(cx, cy - tiers * lift, rx(tiers), ry(tiers)));
-  for (const a of [0.27, 0.42, 0.58, 0.73]) {
-    const t = Math.PI - a * Math.PI;
-    const x = cx + rx(tiers - 2) * Math.cos(t);
-    const y = cy - (tiers - 2) * lift - ry(tiers - 2) * Math.sin(t);
-    arch('#7f6b6f', x - 3, y + 6, 6, 8);
-  }
-  // The stage building
-  rect('#e3c79f', cx - 112, 404, 224, 16);
-  rect('#f2dfbd', cx - 112, 404, 224, 1.6);
-  for (let i = 0; i < 7; i++) arch('#8a7476', cx - 96 + i * 30, 420, 8, 12);
-}
-kind = '';
+const theatreLayer = layers.length - 1;
 // A cluster of the nearest houses in the corner west of the theatre, stopping short of its seats
 const corner = (x: number) => 350 + x * 0.22 - 3 * Math.sin(x / 23);
 grove(corner, 0, 80, 2, 0, 50, 64, 0.06, ['palm', 'pine']);
@@ -674,6 +641,11 @@ minaret(904, near(904) - 14, 44, 0.08);
 grove(near, 600, W, 11, 24, 52, 76, 0.03, ['palm', 'cypress', 'pine', 'olive', 'palm']);
 layer();
 row(near, 610, W, [29, 65, 30, 69], 28, nearB);
+
+// Smaller houses and trees meet the theatre's eastern retaining wall.
+grove(near, 468, 584, 3, -4, 48, 65, 0.06, ['cypress', 'olive']);
+layer();
+row(near, 464, 587, [22, 37, 27, 43], -5, nearA);
 
 // ── Shade: the low sun lights the upper storeys first; the streets are still in shadow ──
 layer();
@@ -879,8 +851,7 @@ const D = {
   bronze: ['#8a6655', '#f5d395', '#b68964', '#493d48'].map(c => def(c, 'glass')),
   dome: ['#c6fbff', '#289fca', '#124288'].map((c) => def(c, 'dome')),
   earth: ['#cfa98a', '#9f8074'].map((c) => def(c)),
-  tread: ['#f2ddb7', '#d6ba96'].map((c) => def(c, 'flood')),
-  riser: ['#cdb092', '#a98e7f'].map((c) => def(c, 'flood')),
+  theatre: ['#fae7bc', '#e3c69f', '#ba967c', '#826052', '#483442'].map(c => def(c, 'flood')),
   windows: Object.fromEntries(
     windowStyles.map((ws) => [ws.name, { pane: def(tone(WINDOW, ws.haze)), frame: def(tone(FRAME, ws.haze)), sill: def(tone(ROOF, ws.haze)) }]),
   ),
@@ -970,14 +941,6 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
     <linearGradient id="amman-earth" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" style={`stop-color:${D.earth[0]}`}></stop>
       <stop offset="1" style={`stop-color:${D.earth[1]}`}></stop>
-    </linearGradient>
-    <linearGradient id="amman-tread" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" style={`stop-color:${D.tread[0]}`}></stop>
-      <stop offset="1" style={`stop-color:${D.tread[1]}`}></stop>
-    </linearGradient>
-    <linearGradient id="amman-riser" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" style={`stop-color:${D.riser[0]}`}></stop>
-      <stop offset="1" style={`stop-color:${D.riser[1]}`}></stop>
     </linearGradient>
     {
       windowStyles.map((s) => {
@@ -1126,6 +1089,7 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
           ))}
           {l.greens.map((g) => <circle class="green" cx={g.x} cy={g.y} r={g.r} />)}
           {index === roadLayer && <AmmanRoad />}
+          {index === theatreLayer && <RomanTheatre stone={D.theatre} />}
           {l.beacons.map((b, i) => <circle class="beacon" cx={b.x} cy={b.y} r="1.8" style={`animation-delay:${-i * 0.8}s`} />)}
         </g>
       </g>

@@ -11,6 +11,7 @@
 
 **What must not break:**
 
+- **Keep the [personal GitHub README](https://github.com/EzzoHamdan/EzzoHamdan) in sync** with the portfolio. Follow the [shared checklist](AGENTS.md) for content, code and design changes.
 - **One source of truth:** every fact lives in `src/data/profile.ts`. Pages, JSON-LD, `llms.txt`,
   `llms-full.txt` and the sitemap are generated from it. Never hand-edit a fact into a component.
 - **Each language stands alone:** English pages show no Arabic text, and Arabic pages never show
@@ -113,7 +114,8 @@ nothing deploys from a feature branch.
 | Star catalog (generated, do not edit) | [`src/data/sky.json`](src/data/sky.json) ← [`scripts/make-sky-catalog.mjs`](scripts/make-sky-catalog.mjs) |
 | Amman's weather: the half-day it is for, fetching and caching, the snow rule, `?weather=` previews, the caption line | [`src/scripts/weather.ts`](src/scripts/weather.ts) |
 | Amman's weather in the sky: clouds, overcast, dust and fog tints, the veil over stars, lightning (both renderers) | [`src/scripts/sky/weather.ts`](src/scripts/sky/weather.ts) |
-| Amman at its real time of day, including the Citadel, church, King Abdullah I Mosque, Jordan Gate, Roman Theatre, hills and lighting (§3c) | [`src/components/Skyline.astro`](src/components/Skyline.astro) |
+| Amman at its real time of day, including the Citadel, church, King Abdullah I Mosque, Jordan Gate, hills and lighting (§3c) | [`src/components/Skyline.astro`](src/components/Skyline.astro) |
+| Roman Theatre seating, stairways, arches and stage | [`src/components/RomanTheatre.astro`](src/components/RomanTheatre.astro) |
 | Abdali towers, including the W, the curved glass tower, and the white terraces with their podium | [`src/components/Abdali.astro`](src/components/Abdali.astro) |
 | Moving traffic and street lights | [`src/components/AmmanRoad.astro`](src/components/AmmanRoad.astro) |
 | House of Wisdom diagram | [`src/components/Council.astro`](src/components/Council.astro) |
@@ -558,6 +560,7 @@ network and the cache.
 1. Edit it in `src/data/profile.ts`, in **both** `en` and `ar`.
 2. Bump `site.updated`. It feeds the sitemap `lastmod`, the JSON-LD `dateModified` and the footer.
 3. Verify with `npm run build && npm run check`.
+4. Update the corresponding profile panel and its description in `EzzoHamdan/EzzoHamdan`, then run `node build.mjs` there.
 
 **Add a project:** append to `projects` in `profile.ts`, with a `repo` if it has one; the JSON-LD
 picks it up automatically. Set `featured: true` on at most one project, since it takes the
@@ -571,11 +574,11 @@ full-width card.
 3. Flip it to `draft: false` to publish. `/blog/` and the sitemap entry appear automatically with
    the first published post.
 
-**Add a degree** (one is anticipated): append it to `degrees` in `profile.ts`, newest first, with
+**Add a degree** when confirmed. Insert it at the start of `degrees` in `profile.ts`, with
 its logo in `src/assets/logos/` and its university in `orgs`; give the org a planet color in
 `ProfilePage.astro`'s `BRAND` (and add it to `DEEP` if its logo is light line art). It becomes its
 own stop in Education, the newest degree becomes the "Education" fact, and JSON-LD and
-`llms-full.txt` pick it up. `end: null` shows "Present". Verify on a wide window and a phone.
+`llms-full.txt` pick it up. `end: null` shows "Present". Update the profile README’s Education panel in the same change. Verify both on a wide window and a phone.
 
 **Add a block of content to the journey:** put `data-stop="panel"` on its outermost element (or
 `data-stop="title"` on a section's `<h2>`), inside a `<section id>` in `main`. Keep it under one

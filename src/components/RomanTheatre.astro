@@ -1,0 +1,102 @@
+---
+interface Props { stone: string[] }
+const { stone } = Astro.props;
+const [sun, sand, clay, umber, recess] = stone;
+
+// The ends of every bench land on the same sloping side walls. Parameterize
+// an aisle by its bearing on the ellipse, so it crosses all three banks.
+const round = (v: number) => Math.round(v * 10) / 10;
+const rx = (k: number) => 52 + 4.1*k;
+const ry = (k: number) => 15 + .25*k;
+const base = (k: number) => round(365 - 2.9*k);
+const point = (k: number, angle: number) =>
+  [round(300 + rx(k)*Math.sin(angle)), round(base(k) - ry(k)*Math.cos(angle))];
+const arc = (k: number) =>
+  `M${round(300-rx(k))} ${base(k)}a${round(rx(k))} ${ry(k)} 0 0 1 ${round(2*rx(k))} 0`;
+const banks = [[1,9],[12,19],[22,30]];
+const rows = banks.flatMap(([start,end]) => Array.from({length:end-start+1}, (_,i) => start+i));
+const edges = rows.map(arc).join('');
+const walks = arc(10)+arc(20);
+let aisles = '', steps = '';
+for (const [start,end] of banks) {
+  const sections = start===1 ? 6 : 10;
+  for(let i=1; i<sections; i++) {
+    const angle = Math.PI * (i/sections - .5);
+    aisles += `M${point(start-.5,angle)}L${point(end+.4,angle)}`;
+    for(let k=start; k<=end; k++) {
+      const [x,y] = point(k,angle);
+      steps += `M${round(x-1.9)} ${y}h3.8`;
+    }
+  }
+}
+const parapet = 'M121 287V273Q156 249 220 248V244L265 246V243H339V247L385 246V250Q453 253 479 273V287Z';
+const doors = [10,20].flatMap(k=>[-.95,-.33,.33,.95].map(angle=>point(k+.6,angle)));
+---
+<g transform="translate(-34 0)">
+  <defs>
+    <linearGradient id="seat-light">
+      { [umber, sand, sun, sand, clay, umber].map((c,i) =>
+        <stop offset={[0,.14,.4,.65,.84,1][i]} style={`stop-color:${c}`} />) }
+    </linearGradient>
+    <linearGradient id="seat-shadow" x2=".1" y2="1">
+      { [clay, umber, recess].map((c,i) => <stop offset={i*.5} style={`stop-color:${c}`} />) }
+    </linearGradient>
+    <pattern id="ashlar" patternUnits="userSpaceOnUse" width="23" height="10">
+      <path d="M0 0H23M0 5H23M4 0V5M16 5V10" stroke-width=".8" style={`stroke:${recess}`} opacity=".5" />
+      <path d="M5 1H15V4H5ZM17 6H23V9H17Z" style={`fill:${sun}`} opacity=".19" />
+    </pattern>
+    <path id="flank" d="M99 365V309H113V301H133V293H149L247 365Z" />
+    <g id="wing">
+      <use href="#flank" fill="url(#ashlar)" />
+      <path d="M104 365V310H112V365M120 365V302H128V365M137 365V295H145V365M153 365V303H161V365" style={`fill:${umber}`} opacity=".8" />
+      <path d="M104 365V311M120 365V303M137 365V296M153 365V305" style={`stroke:${sun}`} stroke-width="2" />
+      <path d="M98 310H114V302H134V294H149L247 366" fill="none" stroke-width="3" style={`stroke:${sun}`} />
+      <path d="M169 366V340a10 10 0 0 1 20 0V366Z" style={`fill:${recess}`} />
+      <path d="M166 366V340a13 13 0 0 1 26 0V366" fill="none" stroke-width="4" style={`stroke:${sand}`} />
+    </g>
+    <path id="passage" d="M-3 0V-4a3 3 0 0 1 6 0V0Z" />
+  </defs>
+
+  {/* The broken limestone parapet and the niche above the central stair. */}
+  <path d={parapet} style={`fill:${sand}`} />
+  <path d={parapet} fill="url(#ashlar)" />
+  <path d="M288 254V244a12 12 0 0 1 24 0V254Z" style={`fill:${clay}`} />
+  <path d="M293 254V244a7 7 0 0 1 14 0V254Z" style={`fill:${recess};stroke:${sun}`} stroke-width="3" />
+  <path d="M300 234V239M291 237L294 241M309 237L306 241" style={`stroke:${umber}`} />
+
+  {/* Alternating risers and lit edges, interrupted by broad cross aisles. */}
+  <path d={`${arc(30)}L352 365H248Z`} fill="url(#seat-shadow)" />
+  <g fill="none">
+    <path d={edges} stroke="url(#seat-light)" stroke-width="1.8" />
+    <path d={edges} stroke-dasharray="9 1 4 1 14 1" stroke-width=".65" style={`stroke:${sun}`} opacity=".65" />
+    <path d={aisles} style={`stroke:${umber}`} stroke-width="6" />
+    <path d={steps} style={`stroke:${sand}`} stroke-width="1.4" />
+    <path d={walks} style={`stroke:${recess}`} stroke-width="6" />
+    <path d={walks} stroke="url(#seat-light)" stroke-width="4" transform="translate(0 -1)" />
+    <path d={arc(30)} style={`stroke:${sun}`} stroke-width="2" />
+  </g>
+  {doors.map(([x,y]) => <use href="#passage" x={x} y={y} style={`fill:${recess};stroke:${sand}`} />)}
+
+  {/* Orchestra, retaining walls, then the remains of the stage building. */}
+  <ellipse cx="300" cy="365" rx="53" ry="15" style={`fill:${sun};stroke:${umber}`} stroke-width="2" />
+  <ellipse cx="300" cy="365" rx="41" ry="10" fill="none" style={`stroke:${clay}`} />
+  <use href="#flank" style={`fill:${clay}`} />
+  <use href="#wing" />
+  <g transform="translate(600 0) scale(-1 1)">
+    <use href="#flank" style={`fill:${umber}`} />
+    <use href="#wing" />
+  </g>
+  <path d="M94 394V363H506V394Z" style={`fill:${clay}`} />
+  <path d="M94 394V363H506V394Z" fill="url(#ashlar)" />
+  <path d="M94 363H506M84 395H516" stroke-width="3" style={`stroke:${sun}`} />
+  <path d="M293 394V369H307V394Z" style={`fill:${recess}`} />
+  {[-1,1].map(side=>
+    <g transform={`translate(300 0) scale(${side} 1)`}>
+      <path d="M12 393V365H192V393" fill="url(#seat-shadow)" />
+      <path d="M13 393V363H192M13 368H192" fill="none" stroke-width="2.5" style={`stroke:${sand}`} />
+      {[15,39,63,87,111,135,159,183].map(x=>
+        <path transform={`translate(${x} 0)`} d="M0 393V390H2V371H0V368H11V371H9V390H11V393Z" style={`fill:${sand}`} />
+      )}
+    </g>
+  )}
+</g>
