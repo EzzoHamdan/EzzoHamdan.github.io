@@ -909,8 +909,6 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   <defs>
     <linearGradient id="valley-air" x2="0" y2="1">
       <stop stop-color="var(--air)" stop-opacity="0" />
-      <stop offset=".08" stop-color="var(--air)" stop-opacity=".025" />
-      <stop offset=".32" stop-color="var(--air)" stop-opacity=".42" />
       <stop offset=".51" stop-color="var(--air)" stop-opacity=".64" />
       <stop offset=".77" stop-color="var(--air)" stop-opacity=".96" />
       <stop offset="1" stop-color="var(--air)" stop-opacity="0" />
@@ -1044,10 +1042,8 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
         class:list={['city-plane', { 'street-shade': index === shadeLayer }]}
         style={`--depth:${l.depth}px${l.portrait ? ';--portrait:' + l.portrait : ''}`}
       >
-        {/* Keep the transparent start of both fog banks inside the skyline viewBox. */}
-        {(index === gateLayer || index === citadelLayer) && (
-          <rect class="valley" width={W} height={index === gateLayer ? 295 : 304} fill="url(#valley-air)" />
-        )}
+        {index === gateLayer && <rect class="valley" width={W} height="295" fill="url(#valley-air)" />}
+        {index === citadelLayer && <rect class="valley" y="-52" width={W} height="356" fill="url(#valley-air)" />}
         <g transform={l.transform} id={index === streetLayer ? 'street' : index === hillsideLayer ? 'hillside' : undefined}>
           {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
           {l.caps && <path class="snowcap" d={l.caps} />}
