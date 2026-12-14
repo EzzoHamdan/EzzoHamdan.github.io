@@ -795,6 +795,10 @@ section h2 {
 }
 
 /* Dust or fog: the air thickest around the far hills, thinner toward the nearest houses */
+.weather-front[data-fog] {
+  --haze-density: 1.25;
+}
+
 .wf-haze,
 .wf-mist {
   position: absolute;
@@ -806,8 +810,8 @@ section h2 {
   background: linear-gradient(
     to top,
     rgb(var(--haze-rgb, 210 210 210) / 0.16) 0,
-    rgb(var(--haze-rgb, 210 210 210) / 0.62) calc(var(--sh) * 0.52),
-    rgb(var(--haze-rgb, 210 210 210) / 0.42) calc(var(--sh) * 0.64),
+    rgb(var(--haze-rgb, 210 210 210) / calc(0.62 * var(--haze-density, 1))) calc(var(--sh) * 0.52),
+    rgb(var(--haze-rgb, 210 210 210) / calc(0.42 * var(--haze-density, 1))) calc(var(--sh) * 0.64),
     rgb(var(--haze-rgb, 210 210 210) / 0) 100%
   );
 }
@@ -815,7 +819,7 @@ section h2 {
 /* Banks of it drifting across */
 .wf-mist {
   inset-inline-end: -100%;
-  opacity: calc(var(--weather-haze, 0) * 0.75);
+  opacity: calc(var(--weather-haze, 0) * 0.75 * var(--haze-density, 1));
   background:
     radial-gradient(28% 16% at 12% 64%, rgb(var(--haze-rgb, 210 210 210) / 0.55), transparent),
     radial-gradient(22% 12% at 38% 72%, rgb(var(--haze-rgb, 210 210 210) / 0.45), transparent),
@@ -1860,24 +1864,6 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
   .site-footer.over-city { line-height: 1.5; }
   .contact { padding-bottom: 1.25rem; }
   .contact p { margin-bottom: 1.25rem; }
-}
-
-/* Fog obscures distant hills and the feet of the towers first. Wisps
-   between the landmarks leave the nearest rooftops sharp. */
-.skyline .valley { opacity: var(--fog,0); }
-.weather-front[data-fog] .wf-haze {
-  background: linear-gradient(to top,
-    transparent 5%, rgb(var(--haze-rgb) / .14) 24%,
-    rgb(var(--haze-rgb) / .59) 50%, rgb(var(--haze-rgb) / .38) 72%, transparent);
-}
-.weather-front[data-fog] .wf-mist {
-  opacity: var(--weather-haze);
-  background:
-    radial-gradient(27% 12% at 6% 62%, rgb(var(--haze-rgb) / .96), transparent),
-    radial-gradient(19% 9% at 32% 50%, rgb(var(--haze-rgb) / .84), transparent),
-    radial-gradient(20% 13% at 49% 69%, rgb(var(--haze-rgb) / .9), transparent),
-    radial-gradient(24% 12% at 68% 55%, rgb(var(--haze-rgb) / .84), transparent),
-    radial-gradient(20% 10% at 90% 48%, rgb(var(--haze-rgb) / .9), transparent);
 }
 
 @media (max-width: 720px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {

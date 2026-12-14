@@ -454,8 +454,9 @@ landmark uniformly. The Roman Theatre and Abdali extend past the edges of the fr
 leaving room around the mosque and Sixth Circle towers.
 The compact camera caches the horizon. The SVG stays still while two cars cross the road
 on separate layers using the curve from [`boulevard.ts`](src/lib/boulevard.ts). Reduced
-motion leaves the road clear. Preview the fog with `?weather=fog#contact`. Its depth comes
-from two banks between hills and towers and softer wisps over the foreground.
+motion leaves the road clear. Preview the fog with `?weather=fog#contact`. The
+`--haze-density` setting in `global.css` thickens the haze over the hills and the drifting
+mist in foggy weather while keeping the warm horizon visible.
 
 
 The last scene (`#contact`) shows Amman as it is right now (owner's request, 2026-11-07): night,
