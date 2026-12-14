@@ -1,11 +1,12 @@
 ---
+import { road } from '../lib/boulevard';
+
 // All vehicles in a lane share one animated dash offset. The same spacing
 // draws their bodies, roofs and pairs of lamps, even on the bends.
 const lanes = [
   [23, 38, 16, 64, 19, 25, 33, 54, 28],
   [61, 22, 31, 49, 27, 18, 55, 37],
 ];
-const road = (x: number) => Math.round(10 * (290 + 10 * Math.cos(x / 85) + 5 * Math.sin(x / 50))) / 10;
 const path = Array.from({ length: 112 }, (_, i) => {
   const x = 560 + i * 8;
   return `${x} ${road(x)}`;

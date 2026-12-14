@@ -1,5 +1,6 @@
 ---
 import Abdali from './Abdali.astro';
+import { road } from '../lib/boulevard';
 import AmmanRoad from './AmmanRoad.astro';
 import RomanTheatre from './RomanTheatre.astro';
 import { LOOKS, type Look } from '../scripts/sky/astro';
@@ -636,19 +637,23 @@ row(corner, 0, 64, [22, 34, 22, 40], 18, nearB);
 // ── The nearest houses, east of the theatre, trees rising from the gardens behind them ──
 grove(near, 560, W, 11, -2, 56, 78, 0.1, ['pine', 'palm', 'cypress', 'olive']);
 layer();
+const hillsideLayer = layers.length - 1;
 row(near, 600, W, [23, 51, 26, 54], -4, nearA);
 minaret(904, near(904) - 14, 44, 0.08);
 grove(near, 600, W, 11, 24, 52, 76, 0.03, ['palm', 'cypress', 'pine', 'olive', 'palm']);
 layer();
+const streetLayer = layers.length - 1;
 row(near, 610, W, [29, 65, 30, 69], 28, nearB);
 
 // Smaller houses and trees meet the theatre's eastern retaining wall.
 grove(near, 468, 584, 3, -4, 48, 65, 0.06, ['cypress', 'olive']);
 layer();
+const eastLayer = layers.length - 1;
 row(near, 464, 587, [22, 37, 27, 43], -5, nearA);
 
 // ── Shade: the low sun lights the upper storeys first; the streets are still in shadow ──
 layer();
+const shadeLayer = layers.length - 1;
 rect('url(#amman-low)', 0, 300, W, 120);
 rect('url(#amman-street)', 0, 372, W, 48);
 
@@ -773,7 +778,30 @@ function rectPath(rects: number[][]) {
   return d;
 }
 
-const drawn = layers.map((l) => ({
+// A second composition in the same illustration. With the viewBox centered
+// on 300..1140, place the ancient and modern hills behind the theatre.
+// Transforms apply outside the landmark's own local coordinates.
+const phoneBox = { x: 300, y: -75, width: 840, height: 580 };
+const portrait = new Map([
+  [gateLayer, 'translate(-21px,-88px) scale(1.03,1.29)'],
+  [abdaliLayer, 'translate(372px,4px) scale(.54,.96)'],
+  [citadelLayer, 'translate(261px,-16px) scale(.76,.93)'],
+  [churchLayer, 'translate(241px,-17px) scale(.74,1.04)'],
+  [mosqueLayer, 'translate(110px,-38px) scale(.95,1)'],
+  [eastLayer, 'translate(88px,16px)'],
+  [theatreLayer, 'translate(270px,49px) scale(.66,.76)'],
+]);
+// Only two small, independently composited cars cross the phone view.
+const drive = Array.from({ length: 21 }, (_, i) => {
+  const x = 680 + i * 24;
+  const left = (100 * (x - phoneBox.x) / phoneBox.width).toFixed(2);
+  const top = ((road(x) - phoneBox.y) / phoneBox.height).toFixed(4);
+  const tilt = Math.atan((road(x + 2) - road(x - 2)) / 4).toFixed(3);
+  return `${i * 5}%{transform:translate(${left}vw,calc(var(--sh)*${top})) rotate(${tilt}rad)}`;
+}).join('');
+const drawn = layers.map((l, i) => ({
+  depth: Math.round(20 + 168 * (i / layers.length) ** 1.5),
+  portrait: portrait.get(i),
   transform: l.transform,
   grove: !!l.grove,
   caps: l.caps.length ? rectPath(l.caps) : '',
@@ -873,11 +901,18 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   preserveAspectRatio="none"
   data-horizon={HORIZON_Y}
   data-looks={looks}
+  data-portrait={Object.values(phoneBox).join(' ')}
   style={firstLight}
   aria-hidden="true"
   focusable="false"
 >
   <defs>
+    <linearGradient id="valley-air" x2="0" y2="1">
+      <stop stop-color="var(--air)" stop-opacity="0" />
+      <stop offset=".51" stop-color="var(--air)" stop-opacity=".64" />
+      <stop offset=".77" stop-color="var(--air)" stop-opacity=".96" />
+      <stop offset="1" stop-color="var(--air)" stop-opacity="0" />
+    </linearGradient>
     <linearGradient id="gate-glass" x2=".24" y2="1">
       {D.gate.map((stop, i) => <stop offset={[0,.36,.62,1][i]} style={`stop-color:${stop}`} />)}
     </linearGradient>
@@ -1003,8 +1038,13 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   ))}
   {
     drawn.map((l, index) => (
-      <g class="city-plane" style={`--depth:${Math.round(20 + 168 * (index / drawn.length) ** 1.5)}px`}>
-        <g transform={l.transform}>
+      <g
+        class:list={['city-plane', { 'street-shade': index === shadeLayer }]}
+        style={`--depth:${l.depth}px${l.portrait ? ';--portrait:' + l.portrait : ''}`}
+      >
+        {index === gateLayer && <rect class="valley" width={W} height="295" fill="url(#valley-air)" />}
+        {index === citadelLayer && <rect class="valley" y="-52" width={W} height="356" fill="url(#valley-air)" />}
+        <g transform={l.transform} id={index === streetLayer ? 'street' : index === hillsideLayer ? 'hillside' : undefined}>
           {l.fills.map((p) => <path class:list={{ grove: l.grove }} fill={p.fill} style={p.style} d={p.d} />)}
           {l.caps && <path class="snowcap" d={l.caps} />}
           {l.strokes.map((st) => <path d={st.d} fill="none" style={st.style} stroke-width={st.width} stroke-linecap="round" />)}
@@ -1095,6 +1135,14 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
       </g>
     ))
   }
+  {/* Reuse the stone facades at a larger scale below the theatre. */}
+  <g class="terraces">
+    <path d="M300 391H1140V505H300Z" style={`fill:${D.earth[1]}`} />
+    <use href="#hillside" transform="translate(1760 74) scale(-1.02 1)" />
+    <use href="#street" transform="translate(-441 27) scale(1.2 1.18)" />
+    <rect x="300" y="430" width="840" height="75" fill="url(#amman-street)" />
+    <rect x="300" y="357" width="840" height="148" fill="url(#amman-low)" />
+  </g>
   {/* Rooftop pigeons, circling over the city */}
   <g class="pigeons" transform="translate(606 130)">
     <g class="flock">
@@ -1110,6 +1158,8 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
     </g>
   </g>
 </svg>
+<style is:inline set:html={`@keyframes cross-amman{${drive}}`}></style>
+<div class="commute" aria-hidden="true"><i></i><i></i></div>
 {/* Weather in front of the city: haze and mist near the far hills, rain or snow falling, fading out
     above the skyline so the contact text stays clear. Hidden until the weather says otherwise */}
 <div class="weather-front" aria-hidden="true" style={`--rain-tile:${rainTile};--snow-tile:${snowTile}`}>
@@ -1131,7 +1181,7 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   let weather: Weather | null = null;
   // What the weather does to the city, by look: the air dust and fog mix in, and snow's color
   const DUST_AIR: Record<Look, number[]> = { night: [74, 58, 44], dawn: [196, 148, 104], day: [204, 168, 120], dusk: [190, 130, 90] };
-  const FOG_AIR: Record<Look, number[]> = { night: [66, 72, 92], dawn: [206, 198, 204], day: [216, 220, 226], dusk: [196, 182, 190] };
+  const FOG_AIR: Record<Look, number[]> = { night: [106, 120, 150], dawn: [190, 194, 210], day: [212, 222, 232], dusk: [176, 178, 198] };
   // Snow at night still catches the city's light: bright against the dark houses
   const SNOW: Record<Look, number[]> = { night: [186, 190, 214], dawn: [240, 230, 238], day: [246, 248, 252], dusk: [236, 218, 228] };
 
@@ -1146,6 +1196,18 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
   const svg = document.querySelector<SVGSVGElement>('.skyline');
   const scene = svg?.closest<HTMLElement>('section');
   if (svg?.dataset.looks) {
+    const phone = matchMedia('(max-width: 720px) and (orientation: portrait)');
+    const wideBox = svg.getAttribute('viewBox')!;
+    const farHills = Number(svg.dataset.horizon);
+    const phoneBox = svg.dataset.portrait!;
+    const frameCity = () => {
+      svg.classList.toggle('portrait', phone.matches);
+      svg.setAttribute('viewBox', phone.matches ? phoneBox : wideBox);
+      // Sky renderers measure the horizon from the top of the frame.
+      svg.dataset.horizon = String(farHills - svg.viewBox.baseVal.y);
+    };
+    frameCity();
+    phone.addEventListener('change', frameCity);
     // Out of view, the city's animations rest (global.css)
     new IntersectionObserver(([entry]) => {
       svg.classList.toggle('in-view', entry.isIntersecting);
@@ -1189,11 +1251,15 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
       placeFront();
       const wx = weather;
       const dark = light.night + 0.5 * (light.dawn + light.dusk);
+      svg.style.setProperty('--fog', String(wx?.fog ?? 0));
+      svg.style.setProperty('--air', `rgb(${byLight(FOG_AIR, light).map(Math.round).join(' ')})`);
       svg.toggleAttribute('data-windy', !!wx && wx.wind >= 0.5);
       svg.style.setProperty('--wind', (wx?.wind ?? 0).toFixed(2));
       svg.style.setProperty('--snow', wx && wx.snow > 0 ? '1' : '0');
       svg.style.setProperty('--snowcap', `rgb(${byLight(SNOW, light).map(Math.round).join(' ')})`);
       if (!front) return;
+      front.hidden = !wx || !(wx.fog || wx.rain || wx.snow || wx.dust);
+      front.toggleAttribute('data-fog', !!wx && wx.fog > 0);
       front.toggleAttribute('data-rain', !!wx && wx.rain > 0);
       front.toggleAttribute('data-snow', !!wx && wx.snow > 0);
       if (!wx) {
@@ -1220,14 +1286,14 @@ const looks = LOOKS.map((look) => palette.map((c) => rgba8(c[look])).join('')).j
       svg.style.setProperty('--lights', (1 - light.day).toFixed(3));
       svg.style.setProperty('--sun', (light.dawn + 0.5 * light.day + 0.45 * light.dusk).toFixed(3));
       // The pigeons stay in at night, and out of rain, snow, dust or a gale
-      const grounded = !!weather && (weather.rain > 0 || weather.snow > 0 || weather.dust > 0.4 || weather.wind > 0.8);
+      const grounded = !!weather && (weather.fog > 0.5 || weather.rain > 0 || weather.snow > 0 || weather.dust > 0.4 || weather.wind > 0.8);
       svg.style.setProperty('--birds', grounded ? '0' : (1 - light.night).toFixed(3));
       // At dawn the last lights go out as the city comes into view (global.css, lights-out)
       svg.classList.toggle('at-dawn', mainLook(light) === 'dawn');
       if (!scene) return;
       scene.dataset.look = mainLook(light);
       // The wash takes the weather too, and fades under a grey sky, where it would only tint it
-      const grey = weather ? Math.min(1, Math.max((weather.cloud - 0.35) / 0.6, weather.rain * 1.3, weather.snow * 1.2, weather.dust)) : 0;
+      const grey = weather ? Math.min(1, Math.max((weather.cloud - 0.35) / 0.6, weather.rain * 1.3, weather.snow * 1.2, weather.fog, weather.dust)) : 0;
       ['mid', 'low', 'floor'].forEach((name, i) => {
         const c = weathered(blend(LOOKS.map((look) => WASH[look][i])), light);
         scene.style.setProperty(`--wash-${name}`, css(c, c[3] * (1 - 0.6 * grey)));

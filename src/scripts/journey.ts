@@ -24,6 +24,7 @@
  * The camera position is eased (LAG) and shared with the sky through `camera` messages, with the
  * same focal length as the CSS perspective, so stars, galaxies and text move as one space.
  */
+import { prepareCompact } from './compact';
 import type { JourneyMessage } from './sky/journey';
 import { GENESIS } from './sky/genesis';
 import { ammanClock, daylight, mainLook, now, type Look } from './sky/astro';
@@ -1050,7 +1051,7 @@ export function startJourney() {
   });
 
   // The mouse leans the camera a little (px and py, -1..1, eased): the parts shift by their depth
-  // and the sky leans the same way
+  // and nearby stars lean very slightly. The distant galaxies drift independently.
   let tx = 0, ty = 0, leaning = false;
   const lean = () => {
     px += (tx - px) * 0.08;
@@ -1101,7 +1102,17 @@ export function startCompactJourney() {
   const skyline = city.querySelector<SVGSVGElement>('.skyline')!;
   const words = city.querySelector<HTMLElement>('.contact')!;
   const caption = document.getElementById('sky-view')!;
-  const sections = ['about', 'experience', 'projects', 'education'].map((id) => document.getElementById(id)!);
+  prepareCompact(lang);
+  const sections = (['about', 'experience', 'projects', 'education'] as const).map((id) => {
+    const section = document.getElementById(id)!;
+    const caption = document.createElement('p');
+    caption.className = 'destination';
+    const distance = document.createElement('span');
+    distance.textContent = formatDistance(DISTANCE[id], lang);
+    caption.append(CAPTIONS[lang][id], distance);
+    section.querySelector('h2')!.before(caption);
+    return section;
+  });
   const legs = sections.map((section, i) => ({ id: section.id, first: i * 3 + 1, last: i * 3 + 3 }));
   const lastStop = legs[legs.length - 1].last;
   let post: (m: JourneyMessage) => void;
@@ -1110,25 +1121,34 @@ export function startCompactJourney() {
   let gaps: { top: number; height: number }[] = [];
   const flightY = (y: number) => y - gaps.reduce((n, g) => n + clamp(y - g.top, 0, g.height), 0);
   let route: number[], start: number, finish: number, focal: number, cy: number;
+  let horizon = 0, text = 0;
+  let width = innerWidth, viewport = innerHeight;
+  let opening = '';
   let u = 0,
     frame = 0,
     last = 0,
     previousZ = 0;
 
   function routeAt(y: number) {
-    if (y < route[0]) return y / route[0];
+    // Each galaxy gets the same reveal distance, independent of the number
+    // of paragraphs in its section. Drift past the disc as the text arrives.
+    const approach = .85 * viewport;
+    const launch = route[0] - approach * .55;
+    if (y < launch) return y / launch;
+    if (y < route[0]) return 1 + (y - launch) / approach;
     if (y >= start) return lastStop + HOME_STAGES.length * clamp((y - start) / (finish - start));
     const i = route.findLastIndex((at) => y >= at);
-    const progress = (y - route[i]) / ((route[i + 1] ?? start) - route[i]);
-    const next = legs[i + 1]?.first ?? lastStop;
-    return legs[i].first + (next - legs[i].first) * progress;
+    const next = route[i + 1];
+    const leave = next ? next - approach : start;
+    if (next && y > leave) return legs[i].last + 1.55 * (y - leave) / approach;
+    const progress = (y - route[i]) / (leave - route[i]);
+    return legs[i].first + .55 + 1.45 * progress;
   }
 
   function skyLabel(end: number) {
-    if (u < 0.18 || (u > 0.9 && u < lastStop + 0.5) || end > 0.25) return '';
-    if (u < 0.3) return CAPTIONS[lang].genesis;
-    if (u < 0.62) return CAPTIONS[lang].dawn;
-    if (u < 1) return CAPTIONS[lang].about;
+    if (u < 0.09 || (u > 0.68 && u < lastStop + 0.5) || end > 0.25) return '';
+    if (u < GENESIS.caption[1]) return CAPTIONS[lang].genesis;
+    if (u < 1) return CAPTIONS[lang].dawn;
     if (u < lastStop + 1.5) return CAPTIONS[lang].milkyway;
     if (u < lastStop + 2.5) return CAPTIONS[lang].sun;
     return EARTH_CAPTIONS[lang][mainLook(daylight(now()))];
@@ -1137,24 +1157,21 @@ export function startCompactJourney() {
   function draw(time: number) {
     frame = 0;
     const y = Math.max(0, scrollY);
-    const goal = routeAt(flightY(y));
+    const distance = flightY(y);
+    const goal = routeAt(distance);
     const dt = clamp((time - last) / 1000, 0.001, 0.06);
     last = time;
-    u = previousZ === 0 && y > route[0] ? goal : u + (goal - u) * (1 - Math.exp(-dt / 0.09));
+    u = previousZ === 0 && y > .7 * route[0] ? goal : u + (goal - u) * (1 - Math.exp(-dt / 0.09));
     if (Math.abs(goal - u) < 0.0005) u = goal;
     const z = focal * STRIDE * (Math.min(u, lastStop + 1) + 0.15 * Math.max(0, u - lastStop - 1));
-    const end = clamp((flightY(y) - finish) / innerHeight);
-    const r = skyline.getBoundingClientRect();
-    const box = skyline.viewBox.baseVal;
-    const horizonY =
-      r.bottom -
-      (box.height - Number(skyline.dataset.horizon)) * (r.height / box.height);
-    const textY = words.getBoundingClientRect().bottom;
-    hero.style.setProperty('--opening', String(1 - smooth(0.01, 0.19, u)));
-    city.style.setProperty('--descent', (1 - end).toFixed(3));
+    const end = clamp((distance - finish) / viewport);
+    const horizonY = horizon - y;
+    const textY = text - y;
+    const opacity = (1 - smooth(0.01, 0.19, u)).toFixed(3);
+    if (opening !== opacity) hero.style.opacity = opening = opacity;
     const label = skyLabel(end);
     if (caption.textContent !== label) caption.textContent = label;
-    caption.hidden = !label;
+    if (caption.hidden !== !label) caption.hidden = !label;
     post({ type: 'camera', u, z, speed: (z - previousZ) / dt, home: u - lastStop, end, horizonY, textY });
     const moved = z !== previousZ;
     previousZ = z;
@@ -1164,19 +1181,30 @@ export function startCompactJourney() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
   function layout() {
-    const nextFocal = Math.max(0.72 * innerWidth, 0.64 * innerHeight);
-    if (focal !== nextFocal || cy !== innerHeight / 2) {
+    // Match the canvas resize policy when the browser toolbar slides away.
+    if (width !== innerWidth || Math.abs(viewport - innerHeight) >= 120) {
+      width = innerWidth;
+      viewport = innerHeight;
+    }
+    const nextFocal = Math.max(0.72 * width, 0.64 * viewport);
+    if (focal !== nextFocal || cy !== viewport / 2) {
       focal = nextFocal;
-      cy = innerHeight / 2;
-      post({ type: 'route', focal, stride: STRIDE * focal, cy, legs });
+      cy = viewport / 2;
+      post({ type: 'route', compact: true, focal, stride: STRIDE * focal, cy, legs });
     }
     gaps = extras.map((el) => {
       const rect = el.getBoundingClientRect();
       return { top: rect.top + scrollY, height: rect.height };
     });
-    route = sections.map((s) => flightY(s.offsetTop) - innerHeight * 0.68);
-    start = flightY(document.querySelector<HTMLElement>('.home-space')!.offsetTop) - 0.25 * innerHeight;
-    finish = flightY(city.offsetTop) - innerHeight;
+    // The city itself is stationary on phones. Cache geometry when the
+    // article changes instead of forcing layout on every scroll frame.
+    const rect = skyline.getBoundingClientRect();
+    const height = skyline.viewBox.baseVal.height;
+    horizon = rect.bottom + scrollY - (height - Number(skyline.dataset.horizon)) * rect.height / height;
+    text = words.getBoundingClientRect().bottom + scrollY;
+    route = sections.map((s) => flightY(s.offsetTop) - 88);
+    start = flightY(document.querySelector<HTMLElement>('.home-space')!.offsetTop) - 0.25 * viewport;
+    finish = flightY(city.offsetTop) - viewport;
     wake();
   }
   return {
@@ -1185,6 +1213,7 @@ export function startCompactJourney() {
       layout();
       addEventListener('scroll', wake, { passive: true });
       new ResizeObserver(layout).observe(document.body);
+      addEventListener('resize', layout);
       matchMedia(JOURNEY_QUERY).addEventListener('change', () => location.reload());
       matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => location.reload());
     },

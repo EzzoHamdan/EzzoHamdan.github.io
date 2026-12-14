@@ -151,7 +151,7 @@ const AIR = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${AM
 
 async function load(half: ReturnType<typeof halfDay>): Promise<Weather | null> {
   const names = new URLSearchParams(location.search).get('weather');
-  if (names) return preview(names.split(','), half.period);
+  if (names) return preview(names.split(',').map(name => name === 'foggy' ? 'fog' : name), half.period);
   const cacheKey = `amman-weather:${half.key}`;
   try {
     const kept = localStorage.getItem(cacheKey);

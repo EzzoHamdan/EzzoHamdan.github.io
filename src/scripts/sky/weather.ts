@@ -47,7 +47,7 @@ const greyOf = (w: SkyWeather) => clamp(Math.max((w.cloud - 0.35) / 0.6, w.rain 
 
 /** How much of the starlight (and the shooting stars) the weather hides, 0..1. */
 export const veilOf = (w: SkyWeather) =>
-  clamp(Math.max(w.cloud * 0.95, greyOf(w), w.dust * 0.9, w.fog * 0.85));
+  clamp(Math.max(w.cloud * 0.95, greyOf(w), w.dust * 0.9, w.fog * 1.2));
 
 /** The sky's top and low colors under the weather, `k` (0..1) of the way there. */
 export function weatherSky(top: number[], low: number[], w: SkyWeather, light: Daylight, k: number): [number[], number[]] {
@@ -161,7 +161,8 @@ export function createWeatherSky(makeCanvas: (w: number, h: number) => Canvas) {
         ctx.fillStyle = sheet;
         ctx.fillRect(0, 0, w, horizon);
       }
-      const count = Math.round(clamp(wx.cloud) * CLOUDS);
+      // In fog the low cloud forms a continuous bank across the hills.
+      const count = wx.fog ? 0 : Math.round(clamp(wx.cloud) * CLOUDS);
       if (count > 0) {
         paint(light, wx);
         const canvas = ctx.canvas as Canvas;

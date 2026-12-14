@@ -1569,7 +1569,7 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
 }
 .extra .bullets { min-height: 0; overflow: hidden; }
 .extra li:first-child { margin-top: .45rem; }
-.interactive .role:not(.is-open) .extra {
+.interactive .role:not(.is-open) .role-group .extra {
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
@@ -1795,23 +1795,6 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
   .contact p, :root:not(.journey) .about-text .intro { font-size: 1.06rem; }
 }
 
-/* Room for free flight either side of the portfolio on touch screens. */
-.compact .launch-space { height: 124svh; }
-.compact .home-space { height: 398svh; }
-.compact .hero { opacity: var(--opening, 1); }
-:root.compact main > section:not(#hero, #contact) {
-  margin-block-start: 22svh;
-  background: linear-gradient(transparent, #020614d9 var(--section), #020614d9 calc(100% - var(--section)), transparent);
-}
-:root.compact #about { margin-block-start: 0; }
-:root.compact #about::before { display: none; }
-:root.compact .sky-view:not([hidden]) {
-  display: block;
-  writing-mode: horizontal-tb;
-  inset: auto 1rem 1.5rem;
-  width: fit-content;
-  background: #030719a8;
-}
 .flight-tools:not([hidden]) {
   position: fixed;
   z-index: 32;
@@ -1853,8 +1836,100 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
   .contact h2 { font-size: clamp(2rem, min(4vw, 7vh), 3.3rem); margin-bottom: .8rem; }
   .contact p { margin-bottom: 1.1rem; font-size: 1rem; }
 }
-@media (max-width: 599px) {
-  /* Frame the mosque, Sixth Circle and both Abdali landmarks on phones. */
-  .amman-now { --sh: min(34svh, 61vw, 270px); }
-  .skyline { transform: translate3d(-1.5%, 0, 0); }
+
+/* The layered portrait composition shares the desktop geometry and palette.
+   Keep the detailed stonework on a single stationary surface on phones. */
+.terraces, .commute { display: none; }
+@media (max-width: 899px), (pointer: coarse) {
+  .skyline :is(.traffic, .pigeons) { display: none; }
+  .skyline.in-view :is(.beacon, .grove, .lit.fades),
+  .skyline[data-windy] .grove:nth-of-type(3n) { animation: none; }
+  .skyline :is(.green, .beacon) { filter: none; }
+  .skyline .city-plane { transform: none; }
+  .skyline { transform: translateZ(0); }
+  .wf-fall i + i { display: none; }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .amman-now { --sh: min(69.048vw, 49svh); }
+  .skyline.portrait { width: 100%; }
+  .skyline.portrait .city-plane { transform: var(--portrait, none); }
+  .skyline.portrait .terraces { display: block; }
+  .skyline.portrait .street-shade { display: none; }
+  .contact .hero-actions { justify-content: center; gap: .9rem 1.25rem; }
+  .contact .btn { margin-inline: 22%; }
+  .site-footer.over-city { line-height: 1.5; }
+  .contact { padding-bottom: 1.25rem; }
+  .contact p { margin-bottom: 1.25rem; }
+}
+
+/* Fog obscures distant hills and the feet of the towers first. Wisps
+   between the landmarks leave the nearest rooftops sharp. */
+.skyline .valley { opacity: var(--fog,0); }
+.weather-front[data-fog] .wf-haze {
+  background: linear-gradient(to top,
+    transparent 5%, rgb(var(--haze-rgb) / .14) 24%,
+    rgb(var(--haze-rgb) / .59) 50%, rgb(var(--haze-rgb) / .38) 72%, transparent);
+}
+.weather-front[data-fog] .wf-mist {
+  opacity: var(--weather-haze);
+  background:
+    radial-gradient(27% 12% at 6% 62%, rgb(var(--haze-rgb) / .96), transparent),
+    radial-gradient(19% 9% at 32% 50%, rgb(var(--haze-rgb) / .84), transparent),
+    radial-gradient(20% 13% at 49% 69%, rgb(var(--haze-rgb) / .9), transparent),
+    radial-gradient(24% 12% at 68% 55%, rgb(var(--haze-rgb) / .84), transparent),
+    radial-gradient(20% 10% at 90% 48%, rgb(var(--haze-rgb) / .9), transparent);
+}
+
+@media (max-width: 720px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .commute {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--sh);
+    display: block;
+    pointer-events: none;
+    clip-path: inset(54% 0 29% 48%);
+  }
+  .commute i {
+    position: absolute;
+    left: 0;
+    top: -3px;
+    width: clamp(6px,1.75vw,11px);
+    height: 3px;
+    border-radius: 2px 2px 1px 1px;
+    background: linear-gradient(90deg,#fff 20%,#5c84ba 21% 80%,#ff5849 81%);
+    box-shadow: -2px 0 4px #fff8b9;
+    animation: cross-amman 10s linear -6s infinite reverse paused;
+  }
+  .commute i + i {
+    top: 0;
+    background: linear-gradient(90deg,#ff5643 20%,#f4a847 21% 80%,#fff 81%);
+    box-shadow: 2px 0 4px #fff8b9;
+    animation-direction: normal;
+    animation-delay: -2s;
+    animation-duration: 8s;
+  }
+  .city-in-view .commute i { animation-play-state: running; }
+}
+
+@media (max-width: 720px) and (max-height: 740px) and (orientation: portrait) {
+  .amman-now { --sh: min(69.048vw, 39svh); }
+  .contact { padding-block: 5.25rem .75rem; }
+  .contact h2 { font-size: clamp(1.6rem, 7.8vw, 2rem); margin-bottom: .75rem; }
+  .contact p { font-size: .96rem; line-height: 1.5; margin-bottom: .9rem; }
+  .contact .hero-actions { gap: .3rem 1rem; }
+  .contact .text-link { min-height: 40px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .amman-now { --sh: 41svh; }
+  .contact { padding-block: 5rem .55rem; text-align: start; }
+  .contact h2 { margin-bottom: .5rem; font-size: clamp(1.45rem,3.4vw,1.85rem); }
+  .contact p { margin-bottom: .65rem; font-size: .93rem; line-height: 1.42; }
+  .contact .hero-actions { justify-content: start; }
+  .site-footer.over-city {
+    padding: 2rem 1rem .35rem;
+    font-size: .7rem;
+    justify-content: center;
+    gap: .2rem 1rem;
+  }
 }

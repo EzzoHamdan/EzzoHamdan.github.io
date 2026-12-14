@@ -218,7 +218,13 @@ are in `meteors.ts::spawn`, and the shared direction is `DX`/`DY`.
 The camera travels forward through successive galaxies, with a small side-to-side drift.
 The sky carries on moving as the text settles. Desktop uses the route below. On small screens
 `startCompactJourney` tracks the section positions in the normal document, with extra scroll
-space for the launch and the descent.
+space for the launch and the descent. Each chapter opens with the full galaxy, its name
+and the distance from Earth. The heading scrolls into view as the galaxy rises. The camera
+subtracts the expanded height of each disclosure so opening a detail leaves the stars in place.
+[`compact.ts`](src/scripts/compact.ts) groups the original content into short introductions,
+expandable details and a horizontal project strip with previous and next buttons. These
+changes apply only to the compact flight. Reading view, reduced motion and the desktop
+flight keep the original article structure. See [`compact.css`](src/styles/compact.css).
 
 Every `[data-stop]` element in `Hero.astro` and `ProfilePage.astro` is a **stop**: the hero, each section title
 (`data-stop="title"`) and each block of content (`data-stop="panel"`). Stops are fixed to the
@@ -332,8 +338,8 @@ planet in its brand color (`BRAND`) ringed by a full orbit, the House of Wisdom 
 and the certificates. About uses one stop, with the same introduction, research interests,
 languages and time zone as the reading view. Roles show two highlights per group until
 "Show all highlights" (`.more`). A separate resize observer fits the expanding card without
-rebuilding the journey or changing star positions. The mouse leans the camera a little (`lean` message), so near parts shift more than
-far ones and the sky leans the same way. Cards lift a little on hover. Only visuals bob; text
+rebuilding the journey or changing star positions. Pointer movement shifts the nearest stars and
+content slightly. Galaxies and their clusters only respond to scroll and their natural drift. Cards lift a little on hover. Only visuals bob; text
 never moves on its own.
 
 **Space never freezes.** When the reader stops scrolling, the camera keeps a slow drift (`sky/journey.ts`, `dz`,
@@ -442,6 +448,14 @@ top of `sky/earth.ts`. In `src/scripts/sky/journey.ts`:
 galaxy's look is defined in `scripts/paint-space.mjs` and its fallback in `galaxies.ts::paintGalaxy`.
 
 ### 3c. Amman at its real time of day
+
+In portrait at widths up to 720px, `Skyline.astro` uses a second viewBox and a transform
+per landmark to fit the historic hill, Sixth Circle and Abdali above a terrace of nearer houses.
+The compact camera caches the horizon. The SVG stays still while two cars cross the road
+on separate layers using the curve from [`boulevard.ts`](src/lib/boulevard.ts). Reduced
+motion leaves the road clear. Preview the fog with `?weather=fog#contact`. Its depth comes
+from two banks between hills and towers and softer wisps over the foreground.
+
 
 The last scene (`#contact`) shows Amman as it is right now (owner's request, 2026-11-07): night,
 dawn, day or dusk, from the Sun's real height there. Both modes do it. The clock and forecast appear at the city.

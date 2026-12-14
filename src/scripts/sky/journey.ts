@@ -54,7 +54,7 @@ export type JourneyMessage =
    * The route: focal length in pixels (the CSS perspective of the text planes), camera travel per
    * stop, the vanishing point's height, and the stops each section spans.
    */
-  | { type: 'route'; focal: number; stride: number; cy: number; legs: { id: string; first: number; last: number }[] }
+  | { type: 'route'; compact?: boolean; focal: number; stride: number; cy: number; legs: { id: string; first: number; last: number }[] }
   /**
    * The camera now: distance travelled, its speed (per second), the position along the route in
    * stops, the homecoming's progress in stages (0 at the last stop, 1 the Milky Way, 2 the Sun,
@@ -220,6 +220,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let w = 0, h = 0, dpr = 1;
   let F = 1000, stride = 4000, cx = 0, cy = 0;
   let z = 0, speed = 0, u = 0, home = -9, end = 0, horizonY = NaN, textY = NaN, lastStop = 99;
+  let compact = false;
   let reduced = false, visible = true, started = false;
   let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(8, 14);
   let flightDim = 0;
@@ -249,7 +250,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   // The camera never stops completely: a slow drift (depth dz, across dx and dy), so near stars
   // shift more than far ones and galaxies swell a little, even when the reader stops scrolling
   let dz = 0, dx = 0, dy = 0, breath = 1, clock = 0, orbitClock = 0, lastDraw = 0;
-  // The mouse's lean, which moves the camera a little the same way as the drift
+  // Pointer parallax belongs to nearby stars, never the galaxies or their clusters.
   let leanX = 0, leanY = 0, leaned = false;
   let galaxies: Galaxy[] = [];
   let lang: 'en' | 'ar' = 'en';
@@ -624,7 +625,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     // Project a fixed bearing from the same eased camera as the star field.
     // Compress intergalactic distances logarithmically so a galaxy remains
     // visible across its section. Reverse travel retraces the same path.
-    const portrait = w < h;
+    const portrait = compact || w < h;
     const reach = Math.min(w * (portrait ? 1.1 : 0.73), h * 1.14);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -641,9 +642,15 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const travel = (camera - g.first) / (g.last - g.first);
       const beyond = Math.max(0, camera - g.last);
       const scale = 0.64 * Math.exp(0.63 * travel + 0.19 * beyond * beyond) * breath;
-      const size = reach * scale * (g.kind === 'sombrero' ? 0.78 : 1);
+      // On a phone the open sky is above the title. The core rises past
+      // the heading and the outer arms fill the spaces between entries.
+      const size = compact
+        ? Math.min(w * 1.51, h * .91) * scale * (g.kind === 'sombrero' ? 1.2 : 1)
+        : reach * scale * (g.kind === 'sombrero' ? 0.78 : 1);
       const x = cx + scale * (g.east * w * (portrait ? 0.38 : 1) - dx);
-      const y = cy + scale * (h * g.south - dy);
+      const y = compact
+        ? h * (.39 - .29 * travel + .1 * g.south) - dy
+        : cy + scale * (h * g.south - dy);
 
       // The faint envelope, nucleus and stellar halo share a single origin.
       let tint = tintSprites.get(g.kind);
@@ -666,6 +673,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   }
 
   function drawStars(time: number, dim: number, twinkle: number, reach = 1) {
+    const parallax = 1 - smooth(0.4, 1, end);
+    const eyeX = dx + parallax * w * .005 * leanX;
+    const eyeY = dy + parallax * h * .004 * leanY;
     const near = NEAR * F;
     // How far off screen to keep stars: farther while the view is scaled down around the center
     // (the beginning), so the shrunken field never shows a straight edge
@@ -686,8 +696,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       let d = (D0[i] - near - z - dz) % span;
       if (d < 0) d += span;
       d += near;
-      const x = cx + (F * (X[i] - dx)) / d;
-      const y = cy + (F * (Y[i] - dy)) / d;
+      const x = cx + (F * (X[i] - eyeX)) / d;
+      const y = cy + (F * (Y[i] - eyeY)) / d;
       if (x < left || x > right || y < top || y > bottom) continue;
       const m = M[i] + 5 * Math.log10(d / D0[i]);
       if (m > LIMIT) continue;
@@ -705,8 +715,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       if (warp > 0.02 && m < 5) {
         // The streak: where this star was a moment ago, at its old depth
         const d2 = Math.max(near, d + lag);
-        let x2 = cx + (F * (X[i] - dx)) / d2;
-        let y2 = cy + (F * (Y[i] - dy)) / d2;
+        let x2 = cx + (F * (X[i] - eyeX)) / d2;
+        let y2 = cy + (F * (Y[i] - eyeY)) / d2;
         const len = Math.hypot(x2 - x, y2 - y);
         if (len > MAX_STREAK) {
           x2 = x + ((x2 - x) * MAX_STREAK) / len;
@@ -858,8 +868,8 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     const drift = reduced ? 0 : 1 - landed;
     const T = 2 * Math.PI * clock;
     dz = drift * 0.1 * F * Math.sin(T / 16);
-    dx = drift * w * (.012 * Math.sin(T / 21) + .032 * leanX);
-    dy = drift * h * (.009 * Math.sin(T / 27 + 1) + .026 * leanY);
+    dx = drift * w * .012 * Math.sin(T / 21);
+    dy = drift * h * .009 * Math.sin(T / 27 + 1);
     breath = 1 + drift * 0.015 * Math.sin(T / 16);
     const L = homeLevel(home);
     if (L > 0.3 && L < 2.5) orbitClock += dt;
@@ -1145,6 +1155,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
           F = msg.focal;
           stride = msg.stride;
           cy = msg.cy;
+          compact = msg.compact ?? false;
           placeGalaxies(msg.legs);
           lastStop = Math.max(0, ...msg.legs.map((l) => l.last));
           if (changed) buildField();
