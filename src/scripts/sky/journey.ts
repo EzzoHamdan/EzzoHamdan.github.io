@@ -194,6 +194,35 @@ function radialSprite(size: number, stops: [number, string, number][]): Canvas {
   return c;
 }
 
+// The shock front has a hot, narrow rim with cooler filaments inside it.
+// Bake the ripples into one sprite, so a frame still costs one image draw.
+function shockFront() {
+  const c = radialSprite(768, [
+    [.47, '154,67,130', 0], [.72, '214,83,61', .26], [.86, '255,144,74', .48],
+    [.91, '255,214,160', .72], [.935, '255,167,112', .28], [1, '164,84,122', 0],
+  ]);
+  const g = c.getContext('2d') as Ctx;
+  g.translate(384, 384);
+  g.lineJoin = 'round';
+  g.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 25; j++) {
+    const t = j / 24;
+    g.beginPath();
+    for (let i = 0; i <= 720; i++) {
+      const a = i * Math.PI / 360;
+      const fold = 6 * Math.sin(7*a + t*5) + 4 * Math.cos(16*a - t*3) +
+        3 * Math.sin(39*a + 4*Math.cos(5*a) + j*.2) + Math.sin(93*a + j);
+      const r = 351 - 79 * t*t + (1 + t) * fold + 9*t * Math.sin(12*a + 2*j);
+      g.lineTo(r * Math.cos(a), r * Math.sin(a));
+    }
+    g.globalAlpha = 1 - .92 * t;
+    g.strokeStyle = j < 5 ? 'rgba(255,246,214,.59)' : 'rgba(255,144,88,.33)';
+    g.lineWidth = j % 4 === 0 ? 2 : 1;
+    g.stroke();
+  }
+  return c;
+}
+
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 
 /**
@@ -237,7 +266,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   // The blast's glows, painted once and drawn scaled: filling the screen with a new gradient each
   // frame cost Safari about 18 ms per glow at 2x, enough to halve the frame rate through the blast
   const flashSprite = radialSprite(256, [[0, '255,252,246', 1], [0.22, '255,228,180', 0.85], [0.5, '255,156,90', 0.42], [0.8, '190,70,50', 0.14], [1, '120,30,40', 0]]);
-  const shockSprite = radialSprite(512, [[0.82, '255,214,170', 0], [0.955, '255,232,206', 1], [1, '255,232,206', 0]]);
+  const shockSprite = shockFront();
   // Clear inside, the void's color at the rim and beyond (the corners pad with it)
   const edgeSprite = radialSprite(256, [[0.5, '3,4,12', 0], [1, '3,4,12', 1]]);
   const tintSprites = new Map<GalaxyKind, Canvas>();
@@ -1024,6 +1053,14 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const a = Math.min(1, point);
       ctx.globalAlpha = a;
       ctx.drawImage(coreSprite, cx - g, cy - g, g * 2, g * 2);
+      // A thin corona converges into the seed before the expanding front
+      // takes over. Use the same scroll position on the way back.
+      const corona = smooth(.57, .88, k) * (1 - smooth(.88, 1, k));
+      if (corona > .01) {
+        const ring = Math.min(reach * .48, 240) * (1 - k * .84);
+        ctx.globalAlpha = a * corona * .32;
+        ctx.drawImage(shockSprite, cx - ring, cy - ring, 2 * ring, 2 * ring);
+      }
       // Faint spikes, as the eye sees around a bright point
       const spike = (16 + 240 * k ** 1.5) * pulse;
       ctx.globalAlpha = a * (0.15 + 0.35 * k);
@@ -1054,10 +1091,13 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const R = reach * (0.04 + 1.25 * (1 - (1 - blast) ** 3));
       ctx.globalAlpha = Math.min(1, flash);
       ctx.drawImage(flashSprite, cx - R, cy - R, R * 2, R * 2);
+      // The core lingers as a streak of white light within the amber shell.
+      ctx.globalAlpha = flash * .58;
+      ctx.drawImage(coreSprite, cx - R, cy - R * .028, R * 2, R * .056);
       ctx.globalAlpha = 1;
     }
     // The shock: a soft shell of light racing out ahead of the flash
-    const shock = blast > 0 ? 0.4 * (1 - blast) * smooth(0, 0.04, blast) * Math.min(1, flash / Math.max(target, 0.01)) * burst : 0;
+    const shock = blast > 0 ? 0.68 * (1 - blast) * smooth(0, 0.04, blast) * Math.min(1, flash / Math.max(target, 0.01)) * burst : 0;
     if (shock > 0.01) {
       const r = reach * 1.5 * (1 - (1 - blast) ** 2);
       ctx.globalAlpha = Math.min(1, shock);

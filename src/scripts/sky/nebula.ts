@@ -211,17 +211,43 @@ export function createNebula(makeCanvas: (w: number, h: number) => Canvas) {
     bright: 0.4 + 0.6 * rnd(),
     blue: rnd() < 0.7,
   }));
-  const starSprite = (() => {
-    const c = makeCanvas(32, 32);
+  // Tiny points around the brightest newborn stars give each knot a
+  // sense of scale. Project one sprite per knot at its depth in the gas.
+  function starSprite(rgb: string, cluster: boolean) {
+    const c = makeCanvas(96, 96);
     const g = c.getContext('2d') as Ctx;
-    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.18, 'rgba(225,235,255,0.7)');
-    grad.addColorStop(1, 'rgba(160,190,255,0)');
+    const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+    grad.addColorStop(0, '#fff');
+    grad.addColorStop(.045, '#fff');
+    grad.addColorStop(.12, `rgba(${rgb},.7)`);
+    grad.addColorStop(.32, `rgba(${rgb},.22)`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = grad;
-    g.fillRect(0, 0, 32, 32);
+    g.fillRect(0, 0, 96, 96);
+    if (cluster) {
+      g.translate(48, 48);
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 22; i++) {
+        const a = rnd() * Math.PI * 2;
+        const r = 9 + rnd() * 34;
+        const size = 1 + rnd() * 1.8;
+        g.globalAlpha = .25 + .7 * rnd();
+        g.fillRect(Math.cos(a) * r, Math.sin(a) * r, size, size);
+      }
+      g.globalAlpha = .66;
+      for (let i = 0; i < 4; i++) {
+        g.rotate(Math.PI / 2);
+        g.beginPath();
+        g.moveTo(-1.4, 0);
+        g.lineTo(0, i % 2 ? 36 : 24);
+        g.lineTo(1.4, 0);
+        g.fill();
+      }
+    }
     return c;
-  })();
+  }
+  const blue = [starSprite('149,193,255', false), starSprite('116,164,255', true)];
+  const gold = [starSprite('255,184,135', false), starSprite('255,153,101', true)];
 
   return {
     /** Paint a little more of the clouds; call every frame until `ready`. */
@@ -249,7 +275,7 @@ export function createNebula(makeCanvas: (w: number, h: number) => Canvas) {
     /**
      * Draw the passage: `k` is how far through it the camera is (0..1, beyond at either end),
      * `amount` its overall strength, `turn` a slow drift (radians), (`dx`, `dy`) the camera's drift
-     * and lean, centered at (`cx`, `cy`).
+     * centered at (`cx`, `cy`).
      */
     draw(
       ctx: Ctx,
@@ -299,10 +325,12 @@ export function createNebula(makeCanvas: (w: number, h: number) => Canvas) {
         if (a < 0.02) continue;
         const x = o.cx + (Math.cos(st.angle + o.turn) * st.r * o.F - o.dx) / D;
         const y = o.cy + (Math.sin(st.angle + o.turn) * st.r * o.F * 0.8 - o.dy) / D;
-        if (x < -20 || x > o.w + 20 || y < -20 || y > o.h + 20) continue;
-        const s = Math.min(26, 5 + 7 / D);
-        ctx.globalAlpha = Math.min(1, a);
-        ctx.drawImage(starSprite, x - s / 2, y - s / 2, s, s);
+        if (x < -44 || x > o.w + 44 || y < -44 || y > o.h + 44) continue;
+        const cluster = st.bright > .93;
+        const sprite = (st.blue ? blue : gold)[cluster ? 1 : 0];
+        const s = cluster ? Math.min(87, 28 + 22 / D) : Math.min(33, 7 + 9 / D);
+        ctx.globalAlpha = Math.min(1, a * 1.25);
+        ctx.drawImage(sprite, x - s / 2, y - s / 2, s, s);
       }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
