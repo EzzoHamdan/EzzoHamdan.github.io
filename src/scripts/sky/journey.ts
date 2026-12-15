@@ -254,7 +254,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let F = 1000, stride = 4000, cx = 0, cy = 0;
   let z = 0, speed = 0, u = 0, home = -9, end = 0, horizonY = NaN, textY = NaN, lastStop = 99;
   let compact = false;
-  // Only ?dust opts in. Allocate a single surface when the first map arrives.
+  // Allocate one shared WebGL surface when the first map arrives.
   let dustRequested = false;
   let hologram: ReturnType<typeof createGalaxyDust>;
   let reduced = false, visible = true, started = false;
