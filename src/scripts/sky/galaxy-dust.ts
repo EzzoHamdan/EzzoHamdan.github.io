@@ -19,8 +19,10 @@ const profiles = {
 
 // Sample the mouse at a fixed cadence. Each position eases in and out
 // independently, so a fast jump never sweeps dust across the gap.
-const samples = 12;
-const interval = .1;
+const samples = 16;
+const interval = .06;
+const rise = 3 * interval;
+const duration = samples * interval;
 
 const vertex = `#version 300 es
 precision highp float;
@@ -146,15 +148,16 @@ void main() {
   for (int i = 0; i < touchCount; i++) {
     vec2 local = (pos - touches[i].xy) / radius;
     float falloff = max(0., 1. - dot(local,local));
-    float weight = touches[i].z * falloff * falloff * falloff;
+    float weight = touches[i].z * falloff * falloff;
     moment += weight * local;
     stirred += weight;
   }
   if (stirred > .0001) {
     vec2 local = moment / stirred;
-    stirred *= assembly * (.49 + .51*grain);
-    vec2 turn = rotate(.83*stirred) * local - local;
-    vec2 shimmer = vec2(cos(phase),sin(phase)) * (.045*stirred);
+    // Give a passing stroke some presence without widening the circle.
+    stirred = assembly * (1. - pow(max(0.,1. - stirred),1.8)) * (.48 + .52*grain);
+    vec2 turn = rotate(1.21*stirred) * local - local;
+    vec2 shimmer = vec2(cos(phase),sin(phase)) * (.086*stirred);
     pos += radius * (turn + shimmer);
     gl_Position.xy = pos * gl_Position.w;
   }
@@ -189,8 +192,12 @@ void main() {
   float beacon = smoothstep(.998,1.,grain);
   gl_PointSize *= 1. + 2.1 * beacon;
   knot *= 1. - .59 * beacon;
-  gl_PointSize *= 1. + .16*stirred;
-  color = mix(color, vec3(1.), .06*stirred);
+  // A handful of bright grains trace the turn above the softer gas.
+  // Let the core keep its color even when the mouse passes over it.
+  float sheen = stirred * (.28 + .72*smoothstep(.03,.14,length(pos)));
+  float glint = sheen * smoothstep(.68,.99,grain);
+  gl_PointSize *= 1. + .18*sheen + .45*glint;
+  color = mix(color, vec3(1.), .18*glint);
   float emission = smoothstep(.04,.65,galaxy >= SOMBRERO ? gas.r : gas.b);
   color = mix(color, gas / max(.12,max(gas.r,gas.b)), .24);
   // Thread scarlet grains through M82's white bar and both plumes.
@@ -203,7 +210,7 @@ void main() {
   // Let the warm nucleus show through without clipping it to white.
   float glimmer = mix(1., .36 + .33*emission + .13*jewel, assembly);
   glimmer *= mix(1.,.27 + .73*smoothstep(.05,.17,r),assembly);
-  glimmer *= 1. + .26*stirred;
+  glimmer *= 1. + .45*sheen + .5*glint;
   light = color * density * glimmer * edge * fade * pulse * knot * (.65 + .6*crest + jewel);
 }`;
 
@@ -308,6 +315,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   }
   function advance(dt: number) {
     if (!hold && !active) return false;
+    for (const point of history) point.age += dt;
     next -= dt;
     if (hold > 0 && next <= 0) {
       const point = history[slot];
@@ -319,17 +327,18 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     }
     next = Math.max(0, next);
     hold = Math.max(0, hold - dt);
-    // One smooth pulse per sample. Overlapping weights sum to one for
-    // sustained movement. A quick pass only leaves a faint glint.
-    const duration = samples * interval;
+    // A quick rise catches the mouse, then a longer fall lets the dust
+    // settle. Both halves span whole samples so the weights sum to one.
     active = false;
     for (const point of history) {
       if (point.age >= duration) {
         point.weight = 0;
         continue;
       }
-      point.weight = (1 - Math.cos(2 * Math.PI * point.age / duration)) / samples;
-      point.age += dt;
+      const phase = point.age < rise
+        ? point.age / rise
+        : (duration - point.age) / (duration - rise);
+      point.weight = (1 - Math.cos(Math.PI * phase)) / samples;
       active = true;
     }
     return true;
