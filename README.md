@@ -27,6 +27,7 @@
 | Production build to `dist/` | `npm run build` |
 | Check the build (links, JSON-LD, hreflang, language rule, drafts) | `npm run check` |
 | Preview the production build | `npm run preview`, then stop it with `npx astro preview stop` |
+| Preview the Triangulum dust experiment | [Particles](http://localhost:4321/?dust#projects) · [Original](http://localhost:4321/#projects) |
 | Switch to Reading view | <http://localhost:4321/?read> or <http://localhost:4321/ar/?read> |
 | See Amman at another hour (§3c) | Add `?at=HH:MM` (Amman time), e.g. <http://localhost:4321/?at=21:00> |
 | See Amman in any weather (§3d) | Add `?weather=` (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `storm`, `snow`, `dust`, optionally `,windy`), e.g. <http://localhost:4321/?weather=snow&at=21:00> |
@@ -219,6 +220,12 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 | `education` | Andromeda, al-Sufi's "little cloud", with M32 and M110 | 2.5 million | Violet |
 | *(after the last stop)* | The homecoming, below | 100,000 light-years, 4 light-hours, 22,000 km | Space, then Amman's sky |
 | `contact` | Amman at its real time of day (§3c): shooting stars while its sky is dark, some falling behind the skyline, as in the dome | (home) | Night, dawn, day or dusk |
+
+On this branch, `?dust` draws Triangulum as a point cloud in the Projects section of
+the galaxy tour. Scroll back toward Experience to see the arms disperse, then forward
+to watch them form. The WebGL 2 renderer in [triangulum.ts](src/scripts/sky/triangulum.ts)
+draws the particles in one pass. If WebGL is unavailable or loses its context, the
+original portrait takes over. Reading view and reduced motion skip the experiment.
 
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes

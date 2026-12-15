@@ -74,7 +74,8 @@
 
   type Message = SkyMessage | JourneyMessage;
   async function connect(): Promise<(msg: Message) => void> {
-    const init = { ...size(), lang, reducedMotion: motion.matches, calm, mode: journey ? 'journey' : 'dome', clockOffset: clockOffset() } as const;
+    const dust = !!journey && new URLSearchParams(location.search).has('dust');
+    const init = { ...size(), dust, lang, reducedMotion: motion.matches, calm, mode: journey ? 'journey' : 'dome', clockOffset: clockOffset() } as const;
     if ('transferControlToOffscreen' in canvas) {
       const worker = new Worker(new URL('../scripts/sky/worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (event: MessageEvent<SkyEvent>) => onSkyEvent(event.data);

@@ -28,6 +28,7 @@ import { daylight, LOOKS, now as clockNow, night, siderealTime, solarSystem, typ
 import { camera as skyCamera, starColor, starMag, stars } from './catalog';
 import { asteroidBelt, drawPlanet, drawSun, labels, type Planet } from './solar';
 import { createGlobe, loadEarthPhotos } from './earth';
+import { createTriangulum } from './triangulum';
 import { createNebula } from './nebula';
 import EARTH_DAY from '../../assets/earth/day.jpg?url';
 import EARTH_NIGHT from '../../assets/earth/night.jpg?url';
@@ -41,6 +42,7 @@ export type JourneyMessage =
       type: 'init';
       canvas?: OffscreenCanvas;
       mode: 'journey';
+      dust: boolean;
       lang: 'en' | 'ar';
       width: number;
       height: number;
@@ -250,6 +252,10 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let F = 1000, stride = 4000, cx = 0, cy = 0;
   let z = 0, speed = 0, u = 0, home = -9, end = 0, horizonY = NaN, textY = NaN, lastStop = 99;
   let compact = false;
+  // Only ?dust opts in. Allocate the GPU surface once as Projects approaches.
+  let dustRequested = false;
+  let hologram: ReturnType<typeof createTriangulum>;
+  let nucleus: Canvas | undefined;
   let reduced = false, visible = true, started = false;
   let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(8, 14);
   let flightDim = 0;
@@ -591,6 +597,14 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
    */
   function prepareGalaxies() {
     for (const g of galaxies) {
+      if (dustRequested && !reduced && g.kind === 'triangulum' && g.first < u + 4) {
+        dustRequested = false;
+        try {
+          hologram = createTriangulum(makeCanvas, compact);
+        } catch {
+          // An unavailable GPU leaves the original portrait in place.
+        }
+      }
       if (!requested.has(g.kind) && g.first < u + 4) void requestMap(g.kind);
       if (!g.sprite && !textures.has(g.kind) && g.first < u + 2.2) {
         g.sprite = paintGalaxy(g.kind, makeCanvas);
@@ -695,7 +709,20 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const r = size * 1.18;
       ctx.globalAlpha = alpha;
       ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
-      ctx.drawImage(disc, x - size / 2, y - size / 2, size, size);
+      const points = g.kind === 'triangulum' && !reduced && hologram?.(clock, travel);
+      ctx.drawImage(points || disc, x - size / 2, y - size / 2, size, size);
+      if (points) {
+        nucleus ??= radialSprite(256, [
+          [0, '255,255,255', 1],
+          [.045, '255,248,210', .92],
+          [.16, '255,166,70', .45],
+          [.4, '247,120,48', .12],
+          [1, '176,63,255', 0],
+        ]);
+        const glow = size * .119;
+        ctx.globalAlpha = alpha * smooth(-.4, .21, travel) * (1 - smooth(.76, 1.37, travel));
+        ctx.drawImage(nucleus, x - glow, y - glow, glow * 2, glow * 2);
+      }
       clusters(g, x, y, size, alpha);
     }
     ctx.restore();
@@ -1175,6 +1202,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       switch (msg.type) {
         case 'init':
           lang = msg.lang;
+          dustRequested = msg.dust;
           reduced = msg.reducedMotion;
         // falls through
         case 'resize':
