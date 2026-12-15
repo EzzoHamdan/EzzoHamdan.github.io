@@ -99,6 +99,7 @@ nothing deploys from a feature branch.
 | Navigation and sound | [Header.astro](src/components/Header.astro), [header.css](src/styles/header.css), [sound.ts](src/scripts/sound.ts) |
 | Sky: page side (picks the dome or the journey, scroll, section anchors, captions, star names, wishes) | [`src/components/Sky.astro`](src/components/Sky.astro) |
 | Sky, the dome: atmosphere colors, drawing, twinkle, scroll dimming, shooting-star rate, wishes | [`src/scripts/sky/renderer.ts`](src/scripts/sky/renderer.ts) (runs in [`worker.ts`](src/scripts/sky/worker.ts)) |
+| Reading view nebulae | [`src/scripts/sky/reading.ts`](src/scripts/sky/reading.ts) and [`scripts/paint-reading-sky.mjs`](scripts/paint-reading-sky.mjs) |
 | Galaxy journey, page side: stops, scroll track, plane choreography, the camera, nav and focus | [`src/scripts/journey.ts`](src/scripts/journey.ts) |
 | Galaxy journey, sky side: star field, galaxies, warp, takeoff and landing | [`src/scripts/sky/journey.ts`](src/scripts/sky/journey.ts) (same worker) |
 | Galaxy portraits (Andromeda, Triangulum, Messier 82, Sombrero, Milky Way) and the Sun's place in the Milky Way | [`src/scripts/sky/galaxies.ts`](src/scripts/sky/galaxies.ts) |
@@ -140,78 +141,42 @@ The book control returns to the current section in Reading view. On phones the m
 
 ### 3a. The dome
 
-The page is a journey through the real sky over Amman, seen as a dome. The sky holds every
-naked-eye star (to magnitude 6), the naked-eye planets and the Milky Way, positioned for right now (or 21:00 tonight
-if it is daytime in Amman). Stars twinkle; planets shine steadily, as in the real sky. Scrolling
-moves two things:
+Reading view (`?read`) looks high into Amman’s eastern sky. The star catalog, naked-eye
+planets and Milky Way are projected for the current time, or 21:00 in Amman during daylight.
+The clock updates once a minute. The camera holds its bearing from About through Education.
+Scrolling no longer advances astronomical time or swings the camera between sections.
 
-- **Time:** the whole page spans six hours of sky rotation around Polaris (90°).
-- **The camera:** each section is a *shot*, each zoomed a little deeper than the last. The camera
-  holds while you read a section and glides to the next shot as the next section begins, with a
-  gentle push-in. Every move takes the same scroll distance (about one screen), so no move is
-  faster than another. Like a telescope, zooming in reveals fainter stars (one magnitude per
-  doubling of magnification).
+Two illustrated nebulae frame the text. The artwork runs continuously from blue and violet
+through teal and amber and back to blue. The catalog stars sit above the artwork. Hovering
+over a named object reveals its label, and clicking empty sky launches a meteor. During the
+last screen of scrolling, the nebulae fade and the camera tilts to the eastern horizon
+above the skyline. Amman’s weather and local time determine the final colors (§3c).
 
-Everything is eased, and nothing ever leaves trails. Scroll also sets the atmosphere color, the
-sky's brightness and the shooting-star rate. Clicking empty sky makes a wish.
-
-| Section | Shot (`renderer.ts::SHOTS`) | Caption |
-| --- | --- | --- |
-| `hero` | The illustration covers the dome. Clicking empty space sends a meteor across the scene | None |
-| `about` | Tilted toward the south | None |
-| `experience` | The southern sky | "Looking south: …" |
-| `projects` | East, where new stars rise | The brightest planet in view, if any |
-| `education` | North, toward Polaris | "Looking north: Polaris" |
-| `contact` | Down to the eastern horizon over Amman (lens 0.12, near-rectilinear), its sky at Amman's real time of day (§3c). The horizon follows the skyline's live position, so the camera lowers its gaze as the city rises into view | "Amman right now, 20:47" |
-
-```text
-Sky.astro ── scroll 0..1 + skyline's horizon y now ─► worker: eased progress (time constant ≈ 0.22 s)
-          └─ "scenes": where each section starts (px)  │
-                                            ├─► time = now + progress × 6 h ──► sidereal time ─┐
-                                            ├─► shot = SHOTS[section], gliding between ─► camera()┤
-                                            │                                                     ▼
-                                            │              PointSet.project: stars, planets, Milky Way
-                                            ├─► atmosphere color · sky brightness · shooting-star rate
-worker ── "view" (what is in the center), "hover" (star or planet name) ──► captions on the page
-click on empty sky ─► worker: meteors.launch(x, y)
-```
-
-#### 3a. (rendered)
+Run `node scripts/paint-reading-sky.mjs` from the repository root to regenerate both
+`public/space/reading-*.webp` images after editing the artwork. Commit them with the script.
+The renderer crops a moving window from each image. It never computes the cloud detail
+during scrolling. The galaxy journey and article pages skip these downloads. If the
+images cannot load, the catalog sky still works.
 
 ```mermaid
-%%{init: {'themeVariables': {'fontFamily': 'ui-monospace, SFMono-Regular, Menlo, monospace', 'lineColor': '#8b949e'}}}%%
 flowchart LR
-  scroll([scroll]) --> progress[eased progress]
-  scenes([section anchors]) --> shot[shotAt]
-  progress --> shot --> cam[camera az, alt, fov, lens]
-  progress -- "× 6 h" --> lst[sidereal time]
-  cam --> project[PointSet.project]
-  lst --> project --> sky[(stars, planets, Milky Way)]
-  progress --> air[atmosphere color, brightness, shooting-star rate]
-  sky -. "view, hover" .-> captions([captions on the page])
-  click([click on empty sky]) --> wish[meteors.launch]
+  time[Amman clock] --> projection[Project stars and planets]
+  scroll[Scroll position] --> dust[Crop nebulae]
+  scroll --> landing[Last screen of scroll]
+  landing --> camera[Tilt toward the skyline]
+  camera --> projection
+  projection --> sky[Reading sky]
+  dust --> sky
+  sky --> labels[DOM captions and hover labels]
 ```
 
-Read it as: scroll moves the sky only through time and the camera. The dome turns, and the
-camera looks somewhere new for each section. No text is ever drawn on the canvas; every caption
-is DOM text in `Sky.astro`.
+**Reduced motion** holds the overhead sky and artwork still. Atmospheric colors and
+opacity follow scroll. Twinkle, meteors, camera movement and wishes are disabled.
+**Article pages** use a separate dim overhead view with rare meteors.
 
-> **Guaranteed:** no trails are ever drawn. In reading shots no ground shows (`resolve` tilts the
-> camera up until the whole horizon is off screen); only the contact shot shows the horizon.
-> **Prohibited:** long-exposure trails or anything else that accumulates behind text (§7).
-> **Reduced motion:** a still overhead sky (no rotation, camera moves, twinkle, shooting stars or
-> wishes). The atmosphere color still follows scroll, since it is color, not motion.
-> **Calm** (article pages, `<Base calmSky>`): a still overhead sky in a fixed midnight color, half
-> brightness, rare shooting stars and no wishes.
-
-**Text on the dome.** A translucent layer behind the content dims stars while reading. The text stays
-in normal document flow. The hero has a separate scroll effect in `hero.css` when motion is enabled.
-
-**Tunables** (`src/scripts/sky/renderer.ts` unless noted): shots are the `SHOTS` table; the
-atmosphere colors are the `ATMOSPHERE` table; brightness is the `dim` line in `render`; the
-rotation span is `DOME_SPAN` and its glide is the `4.5` in the progress easing; the shooting-star
-rate is the `rate` line (`0.25 + 2.2 * smooth(0.5, 0.97, p) ** 1.5`); meteor lifetime and speed
-are in `meteors.ts::spawn`, and the shared direction is `DX`/`DY`.
+**Tuning** lives in `src/scripts/sky/renderer.ts`. The `SHOTS` table sets the lens and
+bearing, `ATMOSPHERE` sets the colors and `render` eases progress. The text column shading
+in `global.css` follows the page gutters. Keep star trails out of the reading view (§7).
 
 ### 3b. The galaxy journey
 

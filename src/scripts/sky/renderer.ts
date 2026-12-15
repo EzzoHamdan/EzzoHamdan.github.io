@@ -6,12 +6,8 @@
  * Amman right now (or tonight at 21:00 in daylight). Stars twinkle; planets shine steadily, as
  * they do in the real sky.
  *
- * Scrolling is a journey through the dome:
- * - Time: the whole page spans six hours of sky rotation around Polaris.
- * - Camera: each page section is a shot (SHOTS). The camera holds while a section is read and
- *   glides to the next one between sections: straight up in the hero, south, east, north, and
- *   finally down to the eastern horizon over Amman, where the horizon lines up with the footer's
- *   Amman skyline.
+ * Reading holds a single view high in the east. Only the illustrated dust
+ * moves with the reader until the camera lowers to Amman's eastern horizon.
  * - Atmosphere: dusk at the top, deep midnight while reading, then at the end Amman's sky at its
  *   real time of day (astro.ts::daylight): night, dawn, a blue day or dusk.
  * - Shooting stars: rare at the top, more toward the end while Amman's sky is dark, some falling
@@ -27,7 +23,7 @@ import { daylight, LOOKS, now as clockNow, PLANETS, RAD, night, planets, siderea
 import { camera, named, projectOne, projectVector, starColor, starMag, stars, type View } from './catalog';
 import { createMeteors, DAY_METEOR_DIM, DAY_METEORS } from './meteors';
 import { CLEAR_SKY, createWeatherSky, veilOf, weatherSky, type SkyWeather } from './weather';
-import { starNames } from '../../data/sky-names';
+import { readingSky } from './reading';
 import { drawMilkyWay } from './milky-way';
 
 export type Direction = 'overhead' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
@@ -47,7 +43,7 @@ export type SkyMessage =
   | { type: 'resize'; width: number; height: number; dpr: number }
   /** Scroll position (0..1), where the skyline's far hills are and the contact text ends on screen. */
   | { type: 'scroll'; progress: number; horizonY: number; textY: number }
-  /** Where each section's shot begins, in pixels of scroll, and the total scroll length. */
+  /** Reading landmarks in scroll pixels, including the distance to the city. */
   | { type: 'scenes'; anchors: { id: string; at: number }[]; max: number; vh: number }
   | { type: 'motion'; reduced: boolean }
   | { type: 'visible'; visible: boolean }
@@ -85,23 +81,9 @@ const GROUND = '#0b1024'; // matches the far hills of the footer skyline
 const MINUTE = 60_000;
 /** Faintest star drawn in the overhead view; zooming in reveals fainter ones, like a telescope. */
 const BASE_LIMIT = 5;
-/** How far a camera move pushes in (degrees of field of view) halfway between two shots. */
-const PUSH_IN = 9;
-// How far the dome turns over the whole page: six hours of sky, 90° around the pole
-const DOME_SPAN = 6 * 3_600_000;
-
-/**
- * Camera shots by section id: azimuth (degrees from north toward east), altitude, field of view
- * (degrees from the center to a screen corner) and lens. `alt: NaN` means "put the horizon on
- * the skyline".
- */
 const SHOTS: Record<string, Shot> = {
-  // Each section zooms a little deeper into the sky than the one before
-  hero: { az: 180, alt: 90, fov: 90, lens: 1 }, // straight up: the whole dome, north at the top
-  about: { az: 180, alt: 72, fov: 80, lens: 1 }, // tilting toward the south
-  experience: { az: 200, alt: 55, fov: 70, lens: 1 }, // the southern sky
-  projects: { az: 105, alt: 45, fov: 62, lens: 1 }, // east, where new stars rise
-  education: { az: 0, alt: 35, fov: 56, lens: 1 }, // north, toward Polaris, the guiding star
+  hero: { az: 180, alt: 90, fov: 90, lens: 1 }, // still overhead view for articles and reduced motion
+  reading: { az: 95, alt: 64, fov: 66, lens: 1 },
   // The eastern horizon over Amman, through a near-rectilinear lens so it lies flat
   contact: { az: 95, alt: NaN, fov: 48, lens: 0.12 },
 };
@@ -181,17 +163,38 @@ function softSprite(size: number, rgb: string, core = 0.2): Canvas {
   return c;
 }
 
+// A pin of light with four narrow rays, echoing the mark above the hero.
+// Draw once per color, then reuse only on the brightest catalog stars.
+function starburst(rgb: string): Canvas {
+  const c = softSprite(96, rgb, .08);
+  const g = c.getContext('2d') as Ctx;
+  g.translate(48, 48);
+  const light = g.createLinearGradient(0, 0, 48, 0);
+  light.addColorStop(0, '#fff');
+  light.addColorStop(.34, `rgba(${rgb},.65)`);
+  light.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = light;
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    g.moveTo(0, -5);
+    g.quadraticCurveTo(5, -1, 48, 0);
+    g.quadraticCurveTo(5, 1, 0, 5);
+    g.fill();
+    g.rotate(Math.PI / 2);
+  }
+  return c;
+}
+
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 const starPhase = Float32Array.from({ length: stars.length }, () => Math.random() * Math.PI * 2);
 const WINDS: Direction[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
-// Education looks north to Polaris, the star travellers steered by
-const POLARIS = starNames.findIndex((s) => s.en === 'Polaris');
 
 export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () => {}) {
   const ctx = canvas.getContext('2d') as Ctx;
   const milky = makeCanvas(1, 1);
   const mctx = milky.getContext('2d') as Ctx;
   const milkySprite = softSprite(128, '205,215,255', 0.35);
+  const flares = STAR_COLORS.map(c => starburst(hex(c)));
   const glows = STAR_COLORS.map((c) => softSprite(32, hex(c)));
   const planetGlows = Object.fromEntries(
     PLANETS.map((k) => [k, softSprite(48, hex(PLANET_COLORS[k]), 0.15)]),
@@ -209,9 +212,12 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
   let weather: SkyWeather = CLEAR_SKY;
   const weatherScene = createWeatherSky(makeCanvas);
   let refreshedAt = 0;
-  let target = 0, progress = 0;
-  let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(6, 12), startedAt = 0;
-  let anchors: { id: string; at: number }[] = [];
+  let target = 0, progress = 0, positioned = false;
+  let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(6, 12);
+  let about = 0, education = 1, projects = 0;
+  const dust = readingSky(() => {
+    if (reduced && visible) render(performance.now());
+  });
   let scrollMax = 1;
   let vh = 1;
   let horizonY = NaN;
@@ -222,7 +228,6 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
   let viewKey = '';
   let lastViewEvent = '';
   let floor = 0.9;
-  let section = 'hero';
   let hovered = { kind: 'star' as 'star' | 'planet', index: -1 };
   let planetsNow: { key: (typeof PLANETS)[number]; x: number; y: number; u: number; mag: number }[] = [];
 
@@ -283,42 +288,15 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     return shot;
   }
 
-  /**
-   * The camera for a scroll position. Every move between two shots takes the same scroll
-   * distance (about one screen, centered on where the next section begins) so no move is faster
-   * than another; the rest of each section holds still on its shot.
-   */
-  function shotAt(p: number): Shot {
-    if (reduced || calm || anchors.length === 0) {
-      section = 'hero';
-      return resolve('hero');
-    }
-    const y = p * scrollMax;
-    let i = 0;
-    let window = 0;
-    for (let j = 1; j < anchors.length; j++) {
-      const gapBefore = anchors[j].at - anchors[j - 1].at;
-      const gapAfter = j + 1 < anchors.length ? anchors[j + 1].at - anchors[j].at : Infinity;
-      const half = Math.max(1, Math.min(0.55 * vh, 0.45 * gapBefore, 0.45 * gapAfter));
-      if (y >= anchors[j].at - half) {
-        i = j;
-        window = half;
-      }
-    }
-    if (i === 0) {
-      section = anchors[0].id;
-      return resolve(anchors[0].id);
-    }
-    const A = resolve(anchors[i - 1].id);
-    const B = resolve(anchors[i].id);
-    const t = smooth(0, 1, (y - (anchors[i].at - window)) / (2 * window));
-    section = t > 0.5 ? anchors[i].id : anchors[i - 1].id;
-    if (t >= 1) return B;
-    const dAz = ((B.az - A.az + 540) % 360) - 180;
-    const mix = (x: number, z: number) => x + (z - x) * t;
-    // A gentle push-in through the middle of the move, as if flying toward the next view
-    const push = PUSH_IN * Math.sin(Math.PI * t);
-    return { az: A.az + dAz * t, alt: mix(A.alt, B.alt), fov: mix(A.fov, B.fov) - push, lens: mix(A.lens, B.lens) };
+  // Keep the bearing fixed. Only the last screen of scroll tilts the camera,
+  // and it finishes level with the real skyline, even on a short viewport.
+  function shotAt(landing: number): Shot {
+    if (reduced || calm) return resolve('hero');
+    const sky = resolve('reading');
+    if (!landing) return sky;
+    const city = resolve('contact');
+    const mix = (a: number, b: number) => a + (b - a) * landing;
+    return { az: sky.az, alt: mix(sky.alt, city.alt), fov: mix(sky.fov, city.fov), lens: mix(sky.lens, city.lens) };
   }
 
   // Everything moves together: stars, named stars, planets and the Milky Way
@@ -330,7 +308,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     drawMilkyWay(mctx, milkySprite, lst, view, 0.5);
   }
 
-  function drawStars(time: number, dim: number) {
+  function drawStars(time: number, dim: number, detail: number) {
     // Zooming in shows fainter stars, as through a telescope: one magnitude per doubling
     const zoom = view.f / (Math.hypot(w, h) / 2);
     const limit = BASE_LIMIT + Math.max(0, Math.log2(zoom));
@@ -351,8 +329,14 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
       const r = Math.max(0.6, 2.3 - 0.34 * mag);
       ctx.globalAlpha = alpha;
       if (mag < 2.2) {
-        const g = r * 8;
-        ctx.drawImage(glows[starColor[i]], x - g / 2, y - g / 2, g, g);
+        const glow = r * 8;
+        ctx.drawImage(glows[starColor[i]], x - glow / 2, y - glow / 2, glow, glow);
+        if (detail && mag < 1.8) {
+          const size = r * 21;
+          ctx.globalAlpha = alpha * detail * (1 - smooth(1, 1.8, mag));
+          ctx.drawImage(flares[starColor[i]], x - size / 2, y - size / 2, size, size);
+          ctx.globalAlpha = alpha;
+        }
       }
       ctx.fillStyle = STAR_COLORS[starColor[i]];
       if (r < 1) {
@@ -423,11 +407,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
       .map((pl, i) => ({ ...pl, i }))
       .filter((pl) => onScreen(pl.x, pl.y, pl.u))
       .sort((a, b) => a.mag - b.mag)[0];
-    if (section === 'education' && POLARIS >= 0 && onScreen(named.x[POLARIS], named.y[POLARIS], named.u[POLARIS])) {
-      kind = 'star';
-      index = POLARIS;
-      best = -1;
-    } else if (section === 'projects' && brightestPlanet) {
+    if (p * scrollMax >= projects && p * scrollMax < education && brightestPlanet) {
       kind = 'planet';
       index = brightestPlanet.i;
       best = -1;
@@ -464,15 +444,14 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
     last = now;
     if (Date.now() - refreshedAt > MINUTE) refresh();
-    // Ease the scroll position so the dome and the camera glide and dimming never jumps
-    progress += (target - progress) * (1 - Math.exp(-dt * 4.5));
+    progress += (target - progress) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(target - progress) < .00001) progress = target;
     const p = calm ? 0 : progress;
     const still = reduced || calm;
-
-    shot = shotAt(p);
-    // Opening moment: the gaze lifts from the southern sky to straight overhead
-    if (!still) shot = { ...shot, alt: shot.alt - 24 * (1 - smooth(0, 2.6, (now - startedAt) / 1000)) * (1 - smooth(0, 0.05, p)) };
-    const nextLst = siderealTime(moment.time + (still ? 0 : p) * DOME_SPAN);
+    const y = p * scrollMax;
+    const landing = smooth(scrollMax - vh, scrollMax, y);
+    shot = shotAt(landing);
+    const nextLst = siderealTime(moment.time);
     const key = `${nextLst.toFixed(6)}|${shot.az.toFixed(3)}|${shot.alt.toFixed(3)}|${shot.fov.toFixed(3)}|${shot.lens.toFixed(3)}|${w}|${h}`;
     if (key !== viewKey) {
       viewKey = key;
@@ -503,10 +482,14 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     ctx.fillStyle = rim;
     ctx.fillRect(0, 0, w, h);
 
+    if (!calm) {
+      const travel = reduced ? 0 : clamp((y - about) / Math.max(1, education - about));
+      dust.draw(ctx, w, h, travel, .79 * (1 - landing));
+    }
     ctx.globalAlpha = 0.9 * dim;
     ctx.drawImage(milky, 0, 0, w, h);
     ctx.globalAlpha = 1;
-    drawStars(now / 1000, dim);
+    drawStars(now / 1000, dim, calm ? 0 : 1 - landing);
     drawPlanets(dim);
 
     if (hovered.index >= 0) {
@@ -528,7 +511,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
       // By day, now and then a faint one still crosses over the city (meteors.ts::DAY_METEORS)
       const rate = calm
         ? 0.08 * area
-        : ((0.25 + 2.2 * smooth(0.5, 0.97, p) ** 1.5) * area * shower * dark + DAY_METEORS * area * (1 - dark)) * (1 - veil);
+        : ((0.16 + 2.29 * landing ** 1.5) * area * shower * dark + DAY_METEORS * area * (1 - dark)) * (1 - veil);
       // Above the skyline as it rises into view; at the end, about half fall behind the city
       floor = 0.9 - 0.3 * end;
       spawnDebt += dt * rate;
@@ -600,7 +583,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
         case 'init':
           reduced = msg.reducedMotion;
           calm = !!msg.calm;
-          startedAt = performance.now();
+          if (!calm) void dust.load();
         // falls through
         case 'resize':
           w = msg.width;
@@ -616,15 +599,19 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
           started = true;
           break;
         case 'scenes':
-          anchors = msg.anchors;
+          about = msg.anchors.find(a => a.id === 'about')?.at ?? 0;
+          projects = msg.anchors.find(a => a.id === 'projects')?.at ?? msg.max;
+          education = msg.anchors.find(a => a.id === 'education')?.at ?? msg.max;
           scrollMax = Math.max(1, msg.max);
           vh = msg.vh;
-          resolved = {};
-          viewKey = '';
-          if (reduced || !visible) render(performance.now());
           return;
         case 'scroll':
           target = clamp(msg.progress);
+          if (!positioned) {
+            // Deep links open on their own part of the sky.
+            progress = target;
+            positioned = true;
+          }
           horizonY = msg.horizonY;
           textY = msg.textY;
           if (reduced || !visible) {

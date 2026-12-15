@@ -65,8 +65,11 @@
     if (lang === 'ar') detail.textContent = planet ? 'كوكب' : '';
     else detail.textContent = planet ? `planet, called ${body.origin} in Arabic astronomy` : `from ${body.origin}`;
     starLabel.replaceChildren(name, ...(detail.textContent ? [detail] : []));
-    starLabel.style.transform = `translate(${e.x + 14}px, ${e.y - 10}px)`;
     starLabel.hidden = false;
+    // A named star may lie right against either edge of the frame.
+    const x = e.x + 14 + starLabel.offsetWidth > innerWidth - 8 ? e.x - starLabel.offsetWidth - 14 : e.x + 14;
+    const y = Math.min(e.y - 10, innerHeight - starLabel.offsetHeight - 8);
+    starLabel.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
   }
 
   type Message = SkyMessage | JourneyMessage;
@@ -142,7 +145,7 @@
       return;
     }
 
-    // Scrolling never moves the stars; it sets how dim the sky is and how many shooting stars fall
+    // Scroll moves the dust and lowers the view to the city on the last screen.
     let ticking = false;
     // Where the skyline's far hills sit on screen now; the sky's horizon follows them exactly
     const skyline = document.querySelector<SVGSVGElement>('.skyline');
@@ -157,10 +160,15 @@
     const contactWords = document.querySelector('#contact .contact');
     const textNow = () => contactWords?.getBoundingClientRect().bottom ?? NaN;
     const about = document.getElementById('about');
+    // Expanded highlights add reading time at the current place in the sky.
+    // Measure them only on layout changes, never in the scroll loop.
+    const extras = [...document.querySelectorAll<HTMLElement>('.extra')];
+    let gaps: { top: number; height: number }[] = [];
+    const skyY = (y: number) => y - gaps.reduce((sum, g) => sum + Math.max(0, Math.min(y - g.top, g.height)), 0);
     const onScroll = () => {
       ticking = false;
-      const max = document.documentElement.scrollHeight - innerHeight;
-      const progress = max > 0 ? Math.min(1, scrollY / max) : 0;
+      const max = skyY(document.documentElement.scrollHeight - innerHeight);
+      const progress = max > 0 ? Math.min(1, skyY(scrollY) / max) : 0;
       post({ type: 'scroll', progress, horizonY: horizonNow(), textY: textNow() });
       // Leave the introduction free of sky captions.
       viewCaption.hidden = calm || scrollY < innerHeight || (about?.getBoundingClientRect().bottom ?? 0) > 0 || !viewCaption.textContent;
@@ -174,16 +182,17 @@
       },
       { passive: true },
     );
-    onScroll();
-
-    // Tell the sky where each section begins along the scroll (in pixels), so the camera can hold
-    // a shot per section and move between them at an even pace
+    // Keep the illustrated sky aligned to the reading sections as the layout changes.
     const sendScenes = () => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (max <= 0) return;
+      gaps = extras.map(el => {
+        const rect = el.getBoundingClientRect();
+        return { top: rect.top + scrollY, height: rect.height };
+      });
+      const max = skyY(document.documentElement.scrollHeight - innerHeight);
+      if (max <= 0) return onScroll();
       const anchors = [...document.querySelectorAll<HTMLElement>('main > section[id]')].map((el) => {
-        // A section's shot is reached as its heading comes into view, 30% down the screen
-        const top = el.getBoundingClientRect().top + scrollY;
+        // Measure from where a heading enters the upper third of the screen.
+        const top = skyY(el.getBoundingClientRect().top + scrollY);
         return { id: el.id, at: Math.min(max, Math.max(0, top - innerHeight * 0.3)) };
       });
       post({ type: 'scenes', anchors, max, vh: innerHeight });

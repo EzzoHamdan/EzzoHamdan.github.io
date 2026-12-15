@@ -185,7 +185,7 @@ section h2 {
   z-index: 50;
   display: grid;
   gap: 0.1rem;
-  max-width: 22rem;
+  max-width: min(22rem, 100vw - 1rem);
   padding: 0.45rem 0.75rem;
   font-size: var(--tiny);
   line-height: 1.4;
@@ -237,7 +237,9 @@ section h2 {
 /* Keep direction labels in the margin, clear of articles and project links. */
 :root:not(.journey) .sky-view:not(.home) {
   writing-mode: vertical-rl;
-  inset-inline-end: auto;
+  bottom: 1.25rem;
+  color: #deebff;
+  text-shadow: 0 1px 5px #030611, 0 0 12px #030611;
   right: .25rem;
   left: auto;
   background: transparent;
@@ -1727,19 +1729,34 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
   :root:not(.journey) .degree-stop { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Reduce glare behind the text without dimming the sky at the edges. */
-:root:not(.journey) main > section:not(#hero, #contact) {
-  background: linear-gradient(90deg, transparent, #03061196 15% 85%, transparent);
-}
-:root:not(.journey) #about::before {
+/* Match the clear part of the sky to the actual text column. Soften the
+   transition on either side without putting a hard edge across the city. */
+:root:not(.journey, .compact) main > section:not(#hero)::before {
   content: '';
   position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --margin: calc(max(0px, (100% - var(--container)) / 2) + var(--gutter));
+  background: linear-gradient(90deg,
+    transparent, #0306112b calc(var(--margin) * .47),
+    #030611bf var(--margin), #03061191 32% 68%,
+    #030611bf calc(100% - var(--margin)), #0306112b calc(100% - var(--margin) * .47), transparent);
+}
+:root:not(.journey, .compact) #about::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
   inset: 0 0 auto;
   height: var(--section);
   background: linear-gradient(#02040e, transparent);
 }
-@media (max-width: 720px) {
-  :root:not(.journey) main > section:not(#hero, #contact) { background: #030611a8; }
+:root:not(.journey, .compact) #contact::before {
+  mask-image: linear-gradient(black, transparent 14vh);
+}
+@media (max-width: 1220px) {
+  :root:not(.journey, .compact) main > section:not(#hero)::before {
+    background: linear-gradient(90deg, #03061166, #030611c4 min(5%, var(--gutter)), #03061194 34% 66%, #030611c4 calc(100% - min(5%, var(--gutter))), #03061166);
+  }
 }
 
 /* Bright points mark the next section on the way down the page. */
