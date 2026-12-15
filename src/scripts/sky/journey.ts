@@ -1258,7 +1258,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
           return;
         }
         case 'dust-move':
-          if (!reduced && visible) hologram?.move(msg.x, msg.y);
+          if (!reduced && visible) hologram?.move(msg);
           return;
         case 'dust-leave':
           hologram?.release();
