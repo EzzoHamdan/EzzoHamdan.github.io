@@ -27,7 +27,7 @@
 | Production build to `dist/` | `npm run build` |
 | Check the build (links, JSON-LD, hreflang, language rule, drafts) | `npm run check` |
 | Preview the production build | `npm run preview`, then stop it with `npx astro preview stop` |
-| Preview the five dust galaxies | [Particles](http://localhost:4321/?dust#about) · [Original](http://localhost:4321/#about) |
+| Compare the five galaxies | [Journey](http://localhost:4321/#about) · [Portraits only](http://localhost:4321/?dust=off#about) |
 | Switch to Reading view | <http://localhost:4321/?read> or <http://localhost:4321/ar/?read> |
 | See Amman at another hour (§3c) | Add `?at=HH:MM` (Amman time), e.g. <http://localhost:4321/?at=21:00> |
 | See Amman in any weather (§3d) | Add `?weather=` (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `storm`, `snow`, `dust`, optionally `,windy`), e.g. <http://localhost:4321/?weather=snow&at=21:00> |
@@ -221,13 +221,13 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 | *(after the last stop)* | The homecoming, below | 100,000 light-years, 4 light-hours, 22,000 km | Space, then Amman's sky |
 | `contact` | Amman at its real time of day (§3c): shooting stars while its sky is dark, some falling behind the skyline, as in the dome | (home) | Night, dawn, day or dusk |
 
-Add `?dust` to watch the five galaxies gather and scatter while scrolling. The
+As you scroll, dust gathers into each of the five galaxies and disperses as you leave. The
 [WebGL 2 renderer](src/scripts/sky/galaxy-dust.ts) shares one drawing surface across
 the journey. Particles follow Sombrero’s ring, M82’s outflows and the spiral arms of
 Triangulum, Andromeda and the Milky Way. The original portraits supply the gas and
 the local colors of the grains. The Milky Way stays aligned with the Sun marker.
 If WebGL is unavailable or loses its context, the original portraits take over.
-Reading view and reduced motion skip the experiment.
+Use `?dust=off` to see those portraits alone. Reading view and reduced motion skip the particles.
 
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes
