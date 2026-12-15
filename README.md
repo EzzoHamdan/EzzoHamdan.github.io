@@ -146,17 +146,18 @@ planets and Milky Way are projected for the current time, or 21:00 in Amman duri
 The clock updates once a minute. The camera holds its bearing from About through Education.
 Scrolling no longer advances astronomical time or swings the camera between sections.
 
-Two illustrated nebulae frame the text. The artwork runs continuously from blue and violet
-through teal and amber and back to blue. The catalog stars sit above the artwork. Hovering
-over a named object reveals its label, and clicking empty sky launches a meteor. During the
-last screen of scrolling, the nebulae fade and the camera tilts to the eastern horizon
-above the skyline. Amman’s weather and local time determine the final colors (§3c).
+Two illustrated nebulae emerge around the mountain ridge and frame the text. Each follows
+its own path through blue, violet, teal and amber. Wisps drift across the clouds while
+the catalog stars stay in place. Hover over a named object for its label or click empty
+sky to launch a meteor. In the last screen of scrolling, the clouds lift away and the
+camera tilts toward the eastern horizon. Amman’s weather and local time determine the
+final colors (§3c). Reduced motion keeps the camera and clouds still and omits the wisps.
 
-Run `node scripts/paint-reading-sky.mjs` from the repository root to regenerate both
+Run `node scripts/paint-reading-sky.mjs` from the repository root to regenerate the three
 `public/space/reading-*.webp` images after editing the artwork. Commit them with the script.
-The renderer crops a moving window from each image. It never computes the cloud detail
-during scrolling. The galaxy journey and article pages skip these downloads. If the
-images cannot load, the catalog sky still works.
+The renderer crops the two distant clouds and reuses one starless texture for the wisps.
+It never computes the cloud detail during scrolling. The galaxy journey and article pages
+skip these downloads. If the images cannot load, the catalog sky still works.
 
 ```mermaid
 flowchart LR

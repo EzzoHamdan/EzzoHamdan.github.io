@@ -164,3 +164,31 @@ await expose('reading-east', right, 36, [
   [0.21, 3.19, 1.05, 1],
   [0.1, 3.68, 0.68, 2],
 ]);
+
+// One small, translucent-looking wisp for the nearer layer. No baked stars:
+// it can drift across the distant clouds without carrying their lights along.
+const side = 512;
+const mist = new Uint8ClampedArray(side * side * 3);
+for (let j = 0; j < side; j++) {
+  for (let i = 0; i < side; i++) {
+    const x = i / side - 0.5,
+      y = j / side - 0.5;
+    const u = x * 3 + 52,
+      v = y * 4 + 16;
+    const p = clouds(u, v, 7),
+      q = clouds(u - 7, v + 15, 7);
+    const f = clouds(2 * u + q, 2 * v + p, 6);
+    const g = clouds(4 * u - f, 5 * v + q, 6);
+    const d = x + 0.18 * sin(7 * y) + p * 0.32 + q * 0.19 + f * 0.085 + g * 0.04;
+    const falloff = ease(clamp(1 - 4 * (x * x + y * y)));
+    const gas = 0.35 * bell(d * 6) + 0.55 * bell(d * 18) + 0.46 * bell((d + 0.04 * g) * 63);
+    const a = falloff * (0.1 + gas) * Math.max(0, 0.84 + q + f + g * 0.55);
+    const k = 3 * (j * side + i);
+    mist[k] = 128 * a;
+    mist[k + 1] = 166 * a;
+    mist[k + 2] = 247 * a;
+  }
+}
+await sharp(mist, { raw: { width: side, height: side, channels: 3 } })
+  .webp({ quality: 89 })
+  .toFile('public/space/reading-wisp.webp');

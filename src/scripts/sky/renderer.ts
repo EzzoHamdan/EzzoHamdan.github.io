@@ -399,7 +399,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
 
   // Name what the camera is looking at, for the caption on the page: the section's featured
   // object when it is in view, otherwise the named star or planet nearest the center
-  function describeView(p: number) {
+  function describeView(y: number, landing: number) {
     let kind: 'star' | 'planet' | 'none' = 'none';
     let index = -1;
     let best = (0.3 * Math.min(w, h)) ** 2;
@@ -407,7 +407,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
       .map((pl, i) => ({ ...pl, i }))
       .filter((pl) => onScreen(pl.x, pl.y, pl.u))
       .sort((a, b) => a.mag - b.mag)[0];
-    if (p * scrollMax >= projects && p * scrollMax < education && brightestPlanet) {
+    if (y >= projects && y < education && brightestPlanet) {
       kind = 'planet';
       index = brightestPlanet.i;
       best = -1;
@@ -432,7 +432,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
       }
     });
     const direction: Direction = shot.alt > 72 ? 'overhead' : WINDS[Math.round((((shot.az % 360) + 360) % 360) / 45) % 8];
-    const event = { type: 'view' as const, kind, index, direction, home: p > 0.96 };
+    const event = { type: 'view' as const, kind, index, direction, home: landing > 0.8 };
     const key = JSON.stringify(event);
     if (key !== lastViewEvent) {
       lastViewEvent = key;
@@ -449,7 +449,12 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     const p = calm ? 0 : progress;
     const still = reduced || calm;
     const y = p * scrollMax;
-    const landing = smooth(scrollMax - vh, scrollMax, y);
+    const entrance = smooth(0, Math.max(1, about), y);
+    // Give the descent its own screenful, independent of page length,
+    // language or expanded highlights. Keep daylight out of Education.
+    const descent = Math.max(0, scrollMax - vh);
+    const travel = clamp(y / Math.max(1, descent));
+    const landing = calm ? 0 : smooth(descent, scrollMax, y);
     shot = shotAt(landing);
     const nextLst = siderealTime(moment.time);
     const key = `${nextLst.toFixed(6)}|${shot.az.toFixed(3)}|${shot.alt.toFixed(3)}|${shot.fov.toFixed(3)}|${shot.lens.toFixed(3)}|${w}|${h}`;
@@ -460,14 +465,11 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
       reproject();
     }
 
-    // Full sky behind the hero, calmer behind reading sections, fading into Amman's sky at the
-    // end, as far as its time of day leaves any starlight
-    // How much of the starlight and the shooting stars Amman's weather hides at the end
-    const veil = calm ? 0 : veilOf(weather) * smooth(0.82, 1, p);
-    const dim = calm ? 0.5 : (1 - 0.3 * smooth(0.04, 0.14, p)) * (1 - (1 - starlight) * smooth(0.82, 1, p)) * (1 - veil);
-
-    // The atmosphere: dusk at the top of the page, midnight while reading, Amman now at the end
-    const air = atmosphere(calm ? 0.4 : p, light, calm ? CLEAR_SKY : weather, smooth(0.8, 1, p));
+    const veil = calm ? 0 : veilOf(weather) * landing;
+    const dim = calm ? 0.5 : (1 - 0.3 * entrance) * (1 - (1 - starlight) * landing) * (1 - veil);
+    // The first three stops cover moonrise and the reading sky. The last
+    // two bring the stars, weather and horizon into Amman together.
+    const air = atmosphere(calm ? 0.4 : 0.75 * travel + 0.25 * landing, light, calm ? CLEAR_SKY : weather, landing);
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, air.top);
     sky.addColorStop(0.55, air.mid);
@@ -483,8 +485,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     ctx.fillRect(0, 0, w, h);
 
     if (!calm) {
-      const travel = reduced ? 0 : clamp((y - about) / Math.max(1, education - about));
-      dust.draw(ctx, w, h, travel, .79 * (1 - landing));
+      dust.draw(ctx, w, h, travel, landing, dt, reduced);
     }
     ctx.globalAlpha = 0.9 * dim;
     ctx.drawImage(milky, 0, 0, w, h);
@@ -504,35 +505,43 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
     if (!reduced) {
       const area = clamp((w * h) / (1440 * 900), 0.4, 1.5);
       const shower = moment.shower >= 0 ? 1.5 : 1;
-      const end = smooth(0.8, 1, p);
       // Rare at the top, building gently toward the end of the page, over Amman while its sky is
       // dark; once it is half daylight, only the rare dim daytime ones
-      const dark = 1 - Math.min(1, 2 * light.day) * end;
+      const dark = 1 - Math.min(1, 2 * light.day) * landing;
       // By day, now and then a faint one still crosses over the city (meteors.ts::DAY_METEORS)
       const rate = calm
         ? 0.08 * area
         : ((0.16 + 2.29 * landing ** 1.5) * area * shower * dark + DAY_METEORS * area * (1 - dark)) * (1 - veil);
       // Above the skyline as it rises into view; at the end, about half fall behind the city
-      floor = 0.9 - 0.3 * end;
+      floor = 0.9 - 0.3 * landing;
       spawnDebt += dt * rate;
       while (spawnDebt >= 1) {
-        meteors.spawn(w, h, false, floor, 0.5 * end);
+        meteors.spawn(w, h, false, floor, 0.5 * landing);
         spawnDebt -= 1;
       }
       nextBolide -= dt * dark * (1 - veil);
       if (nextBolide <= 0 && !calm) {
-        meteors.spawn(w, h, true, floor, 0.5 * end);
+        meteors.spawn(w, h, true, floor, 0.5 * landing);
         nextBolide = p > 0.7 ? rand(7, 12) : rand(12, 20);
       }
       meteors.update(dt);
       meteors.draw(ctx, (calm ? 0.6 : 1) * (DAY_METEOR_DIM + (1 - DAY_METEOR_DIM) * dark) * (1 - veil));
     }
     if (!calm) {
-      weatherScene.draw(ctx, { w, h, horizon: horizonY, text: textY, weather, light, alpha: smooth(0.85, 1, p), dt, still });
+      weatherScene.draw(ctx, { w, h, horizon: horizonY, text: textY, weather, light, alpha: landing, dt, still });
     }
 
     if (shot.alt < 89) drawGround();
-    if (!calm) describeView(p);
+    if (!calm) {
+      // Show the sky through the foothills only as the hero leaves.
+      if (entrance < 1) {
+        ctx.globalAlpha = 1 - entrance;
+        ctx.fillStyle = '#02040e';
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 1;
+      }
+      describeView(y, landing);
+    }
   }
 
   function loop(now: number) {

@@ -1731,7 +1731,7 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
 
 /* Match the clear part of the sky to the actual text column. Soften the
    transition on either side without putting a hard edge across the city. */
-:root:not(.journey, .compact) main > section:not(#hero)::before {
+:root:not(.journey, .compact) main > section::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1742,20 +1742,15 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
     #030611bf var(--margin), #03061191 32% 68%,
     #030611bf calc(100% - var(--margin)), #0306112b calc(100% - var(--margin) * .47), transparent);
 }
-:root:not(.journey, .compact) #about::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  inset: 0 0 auto;
-  height: var(--section);
-  background: linear-gradient(#02040e, transparent);
-}
+/* Carry the same shade into the open sky, then let the city's own
+   atmospheric gradient take over without a horizontal cutoff. */
 :root:not(.journey, .compact) #contact::before {
-  mask-image: linear-gradient(black, transparent 14vh);
+  mask-image: linear-gradient(black, #000e 4vh, #0006 13vh, #0001 22vh, transparent 28vh);
 }
 @media (max-width: 1220px) {
-  :root:not(.journey, .compact) main > section:not(#hero)::before {
-    background: linear-gradient(90deg, #03061166, #030611c4 min(5%, var(--gutter)), #03061194 34% 66%, #030611c4 calc(100% - min(5%, var(--gutter))), #03061166);
+  :root:not(.journey, .compact) main > section::before {
+    background: linear-gradient(90deg,
+      #03061191, #030611be 9%, #03061194 36% 64%, #030611be 91%, #03061191);
   }
 }
 

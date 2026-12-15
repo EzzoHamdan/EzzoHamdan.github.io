@@ -339,6 +339,22 @@
   .landscape img { height: 44svh; }
   .hero-base { bottom: .35rem; }
 }
+/* The mountains taper into the same fixed sky as About. Keep the explorer
+   and central ridge solid for longer than the edges of the landscape. */
+:root:not(.journey, .compact) .hero { background: transparent; }
+:root:not(.journey, .compact) .landscape {
+  background: #01030d;
+  mask-image:
+    linear-gradient(to top, transparent, #0002 6%, #000c 23%, black 38%),
+    radial-gradient(ellipse 53% 29% at 53% 70%, black 51%, transparent);
+}
+@media (max-aspect-ratio: 6/5), (max-width: 760px) {
+  :root:not(.journey, .compact) .landscape {
+    mask-image:
+      linear-gradient(to top, transparent, #0009 9%, black 23%),
+      radial-gradient(ellipse 54% 18% at 48% 82%, black 45%, transparent);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
     :root:not(.journey, .compact) .landscape img {
@@ -350,4 +366,4 @@
     }
   }
 }
-@keyframes approach { to { transform: translateY(12%) scale(1.09); opacity: .4; } }
+@keyframes approach { to { transform: scale(1.055); opacity: .48; } }
