@@ -27,7 +27,7 @@
 | Production build to `dist/` | `npm run build` |
 | Check the build (links, JSON-LD, hreflang, language rule, drafts) | `npm run check` |
 | Preview the production build | `npm run preview`, then stop it with `npx astro preview stop` |
-| Preview the five dust galaxies | [Particles](http://localhost:4321/?dust#about) · [Original](http://localhost:4321/#about) |
+| Preview the five dust galaxies | [Scroll](http://localhost:4321/?dust#about) · [Scroll and hover](http://localhost:4321/?dust=hover#projects) · [Original](http://localhost:4321/#about) |
 | Switch to Reading view | <http://localhost:4321/?read> or <http://localhost:4321/ar/?read> |
 | See Amman at another hour (§3c) | Add `?at=HH:MM` (Amman time), e.g. <http://localhost:4321/?at=21:00> |
 | See Amman in any weather (§3d) | Add `?weather=` (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `storm`, `snow`, `dust`, optionally `,windy`), e.g. <http://localhost:4321/?weather=snow&at=21:00> |
@@ -228,6 +228,10 @@ Triangulum, Andromeda and the Milky Way. The original portraits supply the gas a
 the local colors of the grains. The Milky Way stays aligned with the Sun marker.
 If WebGL is unavailable or loses its context, the original portraits take over.
 Reading view and reduced motion skip the experiment.
+
+Use `?dust=hover` to try the mouse interaction. Sweep over a spiral arm to lift
+nearby grains into a curved trail. Pause and they settle back into the arm.
+The underlying portrait stays in place. Touch gestures keep their normal scrolling.
 
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes

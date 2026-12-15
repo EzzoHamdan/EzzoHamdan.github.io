@@ -64,6 +64,8 @@ export type JourneyMessage =
    * skyline's far hills are, and where the contact text ends (`textY`).
    */
   | { type: 'camera'; z: number; speed: number; u: number; home: number; end: number; horizonY: number; textY: number }
+  | { type: 'dust-move'; x: number; y: number }
+  | { type: 'dust-leave' }
   /** Where the mouse leans the view, -1..1 each way, eased by the page. */
   | { type: 'lean'; x: number; y: number }
   | { type: 'motion'; reduced: boolean }
@@ -493,8 +495,11 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     ctx.imageSmoothingQuality = 'medium';
     ctx.globalAlpha = a;
     const assembly = smooth(-1.19, -.26, L) * (1 - smooth(.08, .57, L));
-    const image = !reduced && hologram?.draw('milkyway', MW.angle, MW.tilt, clock, L, assembly);
-    ctx.drawImage(image || disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
+    const size = SPRITE * k;
+    const x = hx + (SPRITE / 2 - SUN_IN_MILKY_WAY.x) * k;
+    const y = hy + (SPRITE / 2 - SUN_IN_MILKY_WAY.y) * k;
+    const image = !reduced && hologram?.draw('milkyway', MW.angle, MW.tilt, clock, L, assembly, x, y, size);
+    ctx.drawImage(image || disc, x - size / 2, y - size / 2, size, size);
     ctx.restore();
     // You are here
     const mark = smooth(-1, -0.5, L) * (1 - smooth(0.1, 0.6, L)) * fade;
@@ -720,7 +725,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         const assembly = g.last - g.first === 1
           ? smooth(-.34, .31, travel) * (1 - smooth(1, 1.96, travel))
           : smooth(-.47, .19, travel) * (1 - smooth(.75, 1.39, travel));
-        image = hologram.draw(g.kind, g.angle, g.tilt, clock, travel, assembly) ?? disc;
+        image = hologram.draw(g.kind, g.angle, g.tilt, clock, travel, assembly, x, y, size) ?? disc;
       }
       ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
       clusters(g, x, y, size, alpha);
@@ -930,6 +935,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     const L = homeLevel(home);
     if (L > 0.3 && L < 2.5) orbitClock += dt;
 
+    const stirring = hologram?.advance(dt) && !reduced && !before && cosmos > 0 && L < .57;
     // Do not repaint the black, covered canvas while the hero is idle.
     if (u === 0 && drawnKey === 'covered') return;
     if (u === 0) {
@@ -939,7 +945,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       return;
     }
     // A globe still being painted counts only once it is on screen
-    const moving = Math.abs(speed) > 1 || meteors.active() || (globe.busy && L > 0.1) || leaned || weatherScene.busy();
+    const moving = Math.abs(speed) > 1 || meteors.active() || (globe.busy && L > 0.1) || leaned || stirring || weatherScene.busy();
     leaned = false;
     const key = `${z.toFixed(1)}|${speed.toFixed(0)}|${home.toFixed(4)}|${end.toFixed(4)}|${w}|${h}`;
     // While only the slow drift moves, half the frame rate is plenty
@@ -1244,6 +1250,12 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
           drawnKey = '';
           return;
         }
+        case 'dust-move':
+          if (!reduced && visible) hologram?.move(msg.x, msg.y);
+          return;
+        case 'dust-leave':
+          hologram?.release();
+          return;
         case 'lean':
           leanX = msg.x;
           leanY = msg.y;

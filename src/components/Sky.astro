@@ -124,13 +124,14 @@
     // Hover names and wishes only over empty sky, so reading and links are never interrupted.
     // Controls and boxes always count as content; text blocks only where their lines actually are,
     // so the empty space beside a heading is still sky.
-    const solid = 'a, button, input, svg, .card, .project, .site-header, .hero';
+    const controls = 'a, button, input, svg, .site-header, .hero';
+    const solid = controls + ', .card, .project';
     const text = 'p, li, dt, dd, h1, h2, h3, h4, time';
-    const onSky = (e: MouseEvent) => {
+    const onSky = (e: MouseEvent, throughPanels = false) => {
       const el = e.target as Element;
-      if (el.closest?.(solid) || getSelection()?.toString()) return false;
+      if (el.closest?.(throughPanels ? controls : solid) || getSelection()?.toString()) return false;
       const block = el.closest?.(text);
-      if (!block) return true;
+      if (!block || (throughPanels && block.matches('[data-stop]'))) return true;
       const range = document.createRange();
       range.selectNodeContents(block);
       return ![...range.getClientRects()].some(
@@ -139,6 +140,24 @@
     };
     if (journey) {
       journey.attach(post);
+      if (new URLSearchParams(location.search).get('dust') === 'hover') {
+        // The project and education panels span open sky. Let a mouse
+        // reach through their empty space, keeping controls and text clear.
+        let active = false;
+        const release = () => {
+          if (active) post({ type: 'dust-leave' });
+          active = false;
+        };
+        document.addEventListener('pointermove', (e) => {
+          if (e.pointerType !== 'mouse' || e.buttons || motion.matches || !onSky(e, true)) return release();
+          active = true;
+          post({ type: 'dust-move', x: e.clientX, y: e.clientY });
+        }, { passive: true });
+        document.addEventListener('pointerleave', release);
+        document.addEventListener('pointerdown', release);
+        document.addEventListener('pointercancel', release);
+        window.addEventListener('blur', release);
+      }
       // Wishes over empty space only; a content plane counts as content all over
       document.addEventListener('click', (e) => {
         if (!(e.target as Element).closest?.('[data-stop="panel"]') && onSky(e)) post({ type: 'wish', x: e.clientX, y: e.clientY });

@@ -21,6 +21,8 @@ const vertex = `#version 300 es
 precision highp float;
 uniform float time, travel, resolution, density, assembly;
 uniform float bearing, tilt, pitch;
+uniform vec4 cursor; // xy and radius in the projected disc, strength
+uniform vec2 tail;
 uniform int galaxy;
 const int ANDROMEDA = 1, MILKY_WAY = 2, SOMBRERO = 3, CIGAR = 4;
 uniform bool disc;
@@ -131,6 +133,21 @@ void main() {
   gl_Position = project(p);
   float perspective = 1. / gl_Position.w;
   vec2 pos = gl_Position.xy * perspective;
+  // Stir a small volume around the mouse. A soft wake curves behind
+  // fast strokes. Each grain's seed determines how far it floats free.
+  float stirred = 0.;
+  if (cursor.w > 0.) {
+    vec2 delta = pos - cursor.xy;
+    float along = clamp(dot(delta,tail) / max(dot(tail,tail),.00001), 0., 1.);
+    vec2 local = (delta - tail*along) / cursor.z;
+    float influence = (1. - smoothstep(.03,1.,length(local))) * cursor.w;
+    stirred = influence * (1. - .68*along) * (.45 + .55*grain);
+    vec2 tangent = vec2(-local.y,local.x);
+    vec2 flutter = vec2(cos(phase + time*1.7),sin(phase + time*1.7));
+    vec2 offset = cursor.z * (.68*local + .96*tangent + .165*flutter) - .21*tail;
+    pos += offset * stirred;
+    gl_Position.xy = pos * gl_Position.w;
+  }
   float edge = 1. - smoothstep(.79,.985,max(abs(pos.x),abs(pos.y)));
   float fade = 1. - smoothstep(.68,.96,r);
   if (wind) fade *= smoothstep(0.,.12,r) * (1. - smoothstep(.2,.86,r));
@@ -162,11 +179,14 @@ void main() {
   float beacon = smoothstep(.998,1.,grain);
   gl_PointSize *= 1. + 2.1 * beacon;
   knot *= 1. - .59 * beacon;
+  gl_PointSize *= 1. + .42*stirred;
+  color = mix(color, vec3(1.), .21*stirred);
   float emission = smoothstep(.04,.65,galaxy >= SOMBRERO ? gas.r : gas.b);
   color = mix(color, gas / max(.12,max(gas.r,gas.b)), .24);
   // Let the warm nucleus show through without clipping it to white.
   float glimmer = mix(1., .36 + .33*emission + .13*jewel, assembly);
   glimmer *= mix(1.,.27 + .73*smoothstep(.05,.17,r),assembly);
+  glimmer *= 1. + .78*stirred;
   light = color * density * glimmer * edge * fade * pulse * knot * (.65 + .6*crest + jewel);
 }`;
 
@@ -255,7 +275,41 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   const progress = gl.getUniformLocation(program, 'travel');
   const assembly = gl.getUniformLocation(program, 'assembly');
   const disc = gl.getUniformLocation(program, 'disc');
-  const draw = (kind: GalaxyKind, angle: number, inclination: number, seconds: number, travel: number, bound: number) => {
+  const cursor = gl.getUniformLocation(program, 'cursor');
+  const tail = gl.getUniformLocation(program, 'tail');
+  // Two damped positions follow a stroke in CSS pixels. Update once per
+  // frame even where two galaxies overlap, then project into each view.
+  let x = 0, y = 0, tx = 0, ty = 0, trailX = 0, trailY = 0, strength = 0, hold = 0;
+  function move(px: number, py: number) {
+    if (!strength || Math.hypot(px - tx, py - ty) > 240) {
+      x = trailX = px;
+      y = trailY = py;
+      strength = 0;
+    }
+    tx = px;
+    ty = py;
+    hold = .32;
+  }
+  function release() {
+    hold = 0;
+  }
+  function advance(dt: number) {
+    if (!hold && !strength) return false;
+    const follow = 1 - Math.exp(-dt / .045);
+    const trail = 1 - Math.exp(-dt / .18);
+    x += (tx - x) * follow;
+    y += (ty - y) * follow;
+    trailX += (x - trailX) * trail;
+    trailY += (y - trailY) * trail;
+    hold = Math.max(0, hold - dt);
+    strength += ((hold ? 1 : 0) - strength) * (hold ? follow : trail);
+    if (!hold && strength < .005) strength = 0;
+    return true;
+  }
+  const draw = (
+    kind: GalaxyKind, angle: number, inclination: number, seconds: number, travel: number,
+    bound: number, cx: number, cy: number, size: number,
+  ) => {
     const map = maps.get(kind);
     if (!map || gl.isContextLost()) return;
     const profile = profiles[kind];
@@ -269,6 +323,11 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     gl.uniform1f(time, seconds);
     gl.uniform1f(progress, travel);
     gl.uniform1f(assembly, bound);
+    const scale = 2 / size;
+    const radius = Math.min(124, .155*size);
+    const length = Math.max(1, Math.hypot(x - trailX, y - trailY) / radius);
+    gl.uniform4f(cursor, (x - cx)*scale, (cy - y)*scale, radius*scale, strength * bound);
+    gl.uniform2f(tail, (trailX - x)*scale / length, (y - trailY)*scale / length);
     if (bound > 0) {
       gl.uniform1i(disc, 1);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -277,5 +336,5 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     gl.drawArrays(gl.POINTS, 0, small ? 54000 : 105000);
     return surface;
   };
-  return { upload, draw };
+  return { upload, draw, move, release, advance };
 }
