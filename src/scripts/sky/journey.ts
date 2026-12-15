@@ -28,14 +28,14 @@ import { daylight, LOOKS, now as clockNow, night, siderealTime, solarSystem, typ
 import { camera as skyCamera, starColor, starMag, stars } from './catalog';
 import { asteroidBelt, drawPlanet, drawSun, labels, type Planet } from './solar';
 import { createGlobe, loadEarthPhotos } from './earth';
-import { createTriangulum } from './triangulum';
+import { createGalaxyDust } from './galaxy-dust';
 import { createNebula } from './nebula';
 import EARTH_DAY from '../../assets/earth/day.jpg?url';
 import EARTH_NIGHT from '../../assets/earth/night.jpg?url';
 import { createMeteors, DAY_METEOR_DIM, DAY_METEORS } from './meteors';
 import { CLEAR_SKY, createWeatherSky, veilOf, weatherSky, type SkyWeather } from './weather';
 import { GENESIS } from './genesis';
-import { GALAXY_RADIUS, paintGalaxy, SPRITE, SUN_IN_MILKY_WAY, type GalaxyKind } from './galaxies';
+import { GALAXY_RADIUS, MW, paintGalaxy, SPRITE, SUN_IN_MILKY_WAY, type GalaxyKind } from './galaxies';
 
 export type JourneyMessage =
   | {
@@ -252,9 +252,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let F = 1000, stride = 4000, cx = 0, cy = 0;
   let z = 0, speed = 0, u = 0, home = -9, end = 0, horizonY = NaN, textY = NaN, lastStop = 99;
   let compact = false;
-  // Only ?dust opts in. Allocate the GPU surface once as Projects approaches.
+  // Only ?dust opts in. Allocate a single surface when the first map arrives.
   let dustRequested = false;
-  let hologram: ReturnType<typeof createTriangulum>;
+  let hologram: ReturnType<typeof createGalaxyDust>;
   let reduced = false, visible = true, started = false;
   let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(8, 14);
   let flightDim = 0;
@@ -299,7 +299,19 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     try {
       const response = await fetch('/space/' + name + '.webp');
       if (!response.ok) return;
-      textures.set(name, await createImageBitmap(await response.blob()));
+      const atlas = await createImageBitmap(await response.blob());
+      textures.set(name, atlas);
+      if (name !== 'sun' && !reduced) {
+        try {
+          if (dustRequested) {
+            dustRequested = false;
+            hologram = createGalaxyDust(makeCanvas, compact);
+          }
+          hologram?.upload(name, atlas);
+        } catch {
+          // The portrait above is also the fallback for GPU and upload failures.
+        }
+      }
       const galaxy = galaxies.find((g) => g.kind === name);
       if (galaxy) galaxy.sprite = undefined;
       if (name === 'milkyway') milkyWay = undefined;
@@ -480,7 +492,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     ctx.globalCompositeOperation = 'lighter';
     ctx.imageSmoothingQuality = 'medium';
     ctx.globalAlpha = a;
-    ctx.drawImage(disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
+    const assembly = smooth(-1.19, -.26, L) * (1 - smooth(.08, .57, L));
+    const image = !reduced && hologram?.draw('milkyway', MW.angle, MW.tilt, clock, L, assembly);
+    ctx.drawImage(image || disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
     ctx.restore();
     // You are here
     const mark = smooth(-1, -0.5, L) * (1 - smooth(0.1, 0.6, L)) * fade;
@@ -596,15 +610,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
    */
   function prepareGalaxies() {
     for (const g of galaxies) {
-      const atlas = dustRequested && !reduced && g.kind === 'triangulum' && textures.get(g.kind);
-      if (atlas) {
-        dustRequested = false;
-        try {
-          hologram = createTriangulum(makeCanvas, compact, atlas);
-        } catch {
-          // An unavailable GPU leaves the original portrait in place.
-        }
-      }
       if (!requested.has(g.kind) && g.first < u + 4) void requestMap(g.kind);
       if (!g.sprite && !textures.has(g.kind) && g.first < u + 2.2) {
         g.sprite = paintGalaxy(g.kind, makeCanvas);
@@ -710,9 +715,12 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       ctx.globalAlpha = alpha;
       ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
       let image = disc;
-      if (hologram && g.kind === 'triangulum' && !reduced) {
-        const assembly = smooth(-.47, .19, travel) * (1 - smooth(.75, 1.39, travel));
-        image = hologram(clock, travel, assembly) ?? disc;
+      if (hologram && !reduced) {
+        // About has only one panel on desktop. Hold the ring until it leaves.
+        const assembly = g.last - g.first === 1
+          ? smooth(-.34, .31, travel) * (1 - smooth(1, 1.96, travel))
+          : smooth(-.47, .19, travel) * (1 - smooth(.75, 1.39, travel));
+        image = hologram.draw(g.kind, g.angle, g.tilt, clock, travel, assembly) ?? disc;
       }
       ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
       clusters(g, x, y, size, alpha);
