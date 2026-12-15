@@ -1556,6 +1556,8 @@ section:not(.city-in-view) .weather-front :is(.wf-mist, .wf-fall i) {
 }
 
 .journey .role-when {
+  /* Keep the years legible when a luminous galactic core passes behind. */
+  text-shadow: 0 1px 3px #020414, 0 0 9px #020414, 0 0 16px #020414;
   font-family: var(--font-heading);
   font-size: var(--step-2);
   color: var(--starlight);

@@ -28,19 +28,21 @@ import { daylight, LOOKS, now as clockNow, night, siderealTime, solarSystem, typ
 import { camera as skyCamera, starColor, starMag, stars } from './catalog';
 import { asteroidBelt, drawPlanet, drawSun, labels, type Planet } from './solar';
 import { createGlobe, loadEarthPhotos } from './earth';
+import { createGalaxyDust } from './galaxy-dust';
 import { createNebula } from './nebula';
 import EARTH_DAY from '../../assets/earth/day.jpg?url';
 import EARTH_NIGHT from '../../assets/earth/night.jpg?url';
 import { createMeteors, DAY_METEOR_DIM, DAY_METEORS } from './meteors';
 import { CLEAR_SKY, createWeatherSky, veilOf, weatherSky, type SkyWeather } from './weather';
 import { GENESIS } from './genesis';
-import { GALAXY_RADIUS, paintGalaxy, SPRITE, SUN_IN_MILKY_WAY, type GalaxyKind } from './galaxies';
+import { GALAXY_RADIUS, MW, paintGalaxy, SPRITE, SUN_IN_MILKY_WAY, type GalaxyKind } from './galaxies';
 
 export type JourneyMessage =
   | {
       type: 'init';
       canvas?: OffscreenCanvas;
       mode: 'journey';
+      dust: boolean;
       lang: 'en' | 'ar';
       width: number;
       height: number;
@@ -250,6 +252,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   let F = 1000, stride = 4000, cx = 0, cy = 0;
   let z = 0, speed = 0, u = 0, home = -9, end = 0, horizonY = NaN, textY = NaN, lastStop = 99;
   let compact = false;
+  // Allocate one shared WebGL surface when the first map arrives.
+  let dustRequested = false;
+  let hologram: ReturnType<typeof createGalaxyDust>;
   let reduced = false, visible = true, started = false;
   let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(8, 14);
   let flightDim = 0;
@@ -294,7 +299,19 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     try {
       const response = await fetch('/space/' + name + '.webp');
       if (!response.ok) return;
-      textures.set(name, await createImageBitmap(await response.blob()));
+      const atlas = await createImageBitmap(await response.blob());
+      textures.set(name, atlas);
+      if (name !== 'sun' && !reduced) {
+        try {
+          if (dustRequested) {
+            dustRequested = false;
+            hologram = createGalaxyDust(makeCanvas, compact);
+          }
+          hologram?.upload(name, atlas);
+        } catch {
+          // The portrait above is also the fallback for GPU and upload failures.
+        }
+      }
       const galaxy = galaxies.find((g) => g.kind === name);
       if (galaxy) galaxy.sprite = undefined;
       if (name === 'milkyway') milkyWay = undefined;
@@ -475,7 +492,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
     ctx.globalCompositeOperation = 'lighter';
     ctx.imageSmoothingQuality = 'medium';
     ctx.globalAlpha = a;
-    ctx.drawImage(disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
+    const assembly = smooth(-1.19, -.26, L) * (1 - smooth(.08, .57, L));
+    const image = !reduced && hologram?.draw('milkyway', MW.angle, MW.tilt, clock, L, assembly);
+    ctx.drawImage(image || disc, hx - SUN_IN_MILKY_WAY.x * k, hy - SUN_IN_MILKY_WAY.y * k, SPRITE * k, SPRITE * k);
     ctx.restore();
     // You are here
     const mark = smooth(-1, -0.5, L) * (1 - smooth(0.1, 0.6, L)) * fade;
@@ -695,7 +714,17 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const r = size * 1.18;
       ctx.globalAlpha = alpha;
       ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
-      ctx.drawImage(disc, x - size / 2, y - size / 2, size, size);
+      let image = disc;
+      if (hologram && !reduced) {
+        // About has only one panel on desktop. Hold the ring until it leaves.
+        const assembly = g.last - g.first === 1
+          ? smooth(-.34, .31, travel) * (1 - smooth(1, 1.96, travel))
+          : smooth(-.47, .19, travel) * (1 - smooth(.75, 1.39, travel));
+        // The first grains drift free before settling into Sombrero's ring.
+        const bound = g.kind === 'sombrero' ? assembly * smooth(.86, 1.31, u) : assembly;
+        image = hologram.draw(g.kind, g.angle, g.tilt, clock, travel, bound) ?? disc;
+      }
+      ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
       clusters(g, x, y, size, alpha);
     }
     ctx.restore();
@@ -928,7 +957,12 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       return;
     }
     const camera = home > 0 ? lastStop + home : z / stride;
-    const galaxyLight = born * cosmos * (1 - pre) * (1 - 0.32 * flightDim);
+    // Leave a stretch of open stars after Cosmic Dawn. Fade the entire
+    // hybrid together, including its clustered stars and reflected light.
+    const reveal = !reduced && (dustRequested || hologram)
+      ? smooth(GENESIS.cosmos[1] + .08, 1.04, u)
+      : cosmos;
+    const galaxyLight = born * reveal * (1 - pre) * (1 - 0.32 * flightDim);
     const spill = reflectedLight(camera, galaxyLight);
     const space = (base: number[], amount: number) => base.map((v, i) => v + amount * spill[i]);
     // Amman's weather tints its sky as the camera comes down into it
@@ -1175,6 +1209,7 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       switch (msg.type) {
         case 'init':
           lang = msg.lang;
+          dustRequested = msg.dust;
           reduced = msg.reducedMotion;
         // falls through
         case 'resize':

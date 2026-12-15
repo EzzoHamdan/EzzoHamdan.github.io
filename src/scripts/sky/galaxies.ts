@@ -17,7 +17,7 @@ const K = SPRITE / 640;
 const MID = 320;
 
 // The Milky Way's shape, shared by its portrait and by SUN_IN_MILKY_WAY
-const MW = { angle: -0.35, tilt: 0.68, pitch: 0.2, wind: 2.4 * Math.PI, minor: 0.85 };
+export const MW = { angle: -0.35, tilt: 0.68, pitch: 0.2, wind: 2.4 * Math.PI, minor: 0.85 };
 /** How far along the Orion Arm (a minor arm) the Sun sits: about half the radius out. */
 const SUN_ALONG = 0.62;
 
