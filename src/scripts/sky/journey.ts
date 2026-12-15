@@ -255,7 +255,6 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
   // Only ?dust opts in. Allocate the GPU surface once as Projects approaches.
   let dustRequested = false;
   let hologram: ReturnType<typeof createTriangulum>;
-  let nucleus: Canvas | undefined;
   let reduced = false, visible = true, started = false;
   let frame = 0, last = 0, spawnDebt = 0, nextBolide = rand(8, 14);
   let flightDim = 0;
@@ -597,10 +596,11 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
    */
   function prepareGalaxies() {
     for (const g of galaxies) {
-      if (dustRequested && !reduced && g.kind === 'triangulum' && g.first < u + 4) {
+      const atlas = dustRequested && !reduced && g.kind === 'triangulum' && textures.get(g.kind);
+      if (atlas) {
         dustRequested = false;
         try {
-          hologram = createTriangulum(makeCanvas, compact);
+          hologram = createTriangulum(makeCanvas, compact, atlas);
         } catch {
           // An unavailable GPU leaves the original portrait in place.
         }
@@ -709,20 +709,12 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       const r = size * 1.18;
       ctx.globalAlpha = alpha;
       ctx.drawImage(tint, x - r, y - r, r * 2, r * 2);
-      const points = g.kind === 'triangulum' && !reduced && hologram?.(clock, travel);
-      ctx.drawImage(points || disc, x - size / 2, y - size / 2, size, size);
-      if (points) {
-        nucleus ??= radialSprite(256, [
-          [0, '255,255,255', 1],
-          [.045, '255,248,210', .92],
-          [.16, '255,166,70', .45],
-          [.4, '247,120,48', .12],
-          [1, '176,63,255', 0],
-        ]);
-        const glow = size * .119;
-        ctx.globalAlpha = alpha * smooth(-.4, .21, travel) * (1 - smooth(.76, 1.37, travel));
-        ctx.drawImage(nucleus, x - glow, y - glow, glow * 2, glow * 2);
+      let image = disc;
+      if (hologram && g.kind === 'triangulum' && !reduced) {
+        const assembly = smooth(-.47, .19, travel) * (1 - smooth(.75, 1.39, travel));
+        image = hologram(clock, travel, assembly) ?? disc;
       }
+      ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
       clusters(g, x, y, size, alpha);
     }
     ctx.restore();

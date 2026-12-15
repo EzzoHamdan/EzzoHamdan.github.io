@@ -221,11 +221,12 @@ The galaxies come **farthest first**, so the whole flight is a return to Earth (
 | *(after the last stop)* | The homecoming, below | 100,000 light-years, 4 light-hours, 22,000 km | Space, then Amman's sky |
 | `contact` | Amman at its real time of day (§3c): shooting stars while its sky is dark, some falling behind the skyline, as in the dome | (home) | Night, dawn, day or dusk |
 
-On this branch, `?dust` draws Triangulum as a point cloud in the Projects section of
-the galaxy tour. Scroll back toward Experience to see the arms disperse, then forward
-to watch them form. The WebGL 2 renderer in [triangulum.ts](src/scripts/sky/triangulum.ts)
-draws the particles in one pass. If WebGL is unavailable or loses its context, the
-original portrait takes over. Reading view and reduced motion skip the experiment.
+Add `?dust` to try the Triangulum experiment at Projects. Scroll back toward Experience
+to see the arms disperse, then forward to watch them form. The WebGL 2 renderer in
+[triangulum.ts](src/scripts/sky/triangulum.ts) projects the original spiral and its
+moving particles through the same camera. Each grain takes its color from the local
+gas before it lifts off. If WebGL is unavailable or loses its context, the original
+portrait takes over. Reading view and reduced motion skip the experiment.
 
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes
