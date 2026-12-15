@@ -183,6 +183,13 @@ void main() {
   color = mix(color, vec3(1.), .21*stirred);
   float emission = smoothstep(.04,.65,galaxy >= SOMBRERO ? gas.r : gas.b);
   color = mix(color, gas / max(.12,max(gas.r,gas.b)), .24);
+  // Thread scarlet grains through M82's white bar and both plumes.
+  // Keep the choice stable as a grain moves and picks up light.
+  if (galaxy == CIGAR && random(seed) < (wind ? .60 : .36)) {
+    color = mix(vec3(1.,.012,.046),vec3(1.,.095,.07),crest);
+    knot *= 1.55;
+    gl_PointSize *= 1.14;
+  }
   // Let the warm nucleus show through without clipping it to white.
   float glimmer = mix(1., .36 + .33*emission + .13*jewel, assembly);
   glimmer *= mix(1.,.27 + .73*smoothstep(.05,.17,r),assembly);
