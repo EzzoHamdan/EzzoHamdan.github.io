@@ -137,6 +137,48 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** Shared by Cosmic Dawn and the reading sky. Paint each sprite just once. */
+export function createDawnStars(makeCanvas: (w: number, h: number) => Canvas, rnd = seeded(29)) {
+  // Tiny points around the brightest newborn stars give each knot a
+  // sense of scale. Project one sprite per knot at its depth in the gas.
+  function starSprite(rgb: string, cluster: boolean) {
+    const c = makeCanvas(96, 96);
+    const g = c.getContext('2d') as Ctx;
+    const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+    grad.addColorStop(0, '#fff');
+    grad.addColorStop(.045, '#fff');
+    grad.addColorStop(.12, `rgba(${rgb},.7)`);
+    grad.addColorStop(.32, `rgba(${rgb},.22)`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 96, 96);
+    if (cluster) {
+      g.translate(48, 48);
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 22; i++) {
+        const a = rnd() * Math.PI * 2;
+        const r = 9 + rnd() * 34;
+        const size = 1 + rnd() * 1.8;
+        g.globalAlpha = .25 + .7 * rnd();
+        g.fillRect(Math.cos(a) * r, Math.sin(a) * r, size, size);
+      }
+      g.globalAlpha = .66;
+      for (let i = 0; i < 4; i++) {
+        g.rotate(Math.PI / 2);
+        g.beginPath();
+        g.moveTo(-1.4, 0);
+        g.lineTo(0, i % 2 ? 36 : 24);
+        g.lineTo(1.4, 0);
+        g.fill();
+      }
+    }
+    return c;
+  }
+  const blue = [starSprite('149,193,255', false), starSprite('116,164,255', true)];
+  const gold = [starSprite('255,184,135', false), starSprite('255,153,101', true)];
+  return { blue, gold };
+}
+
 export function createNebula(makeCanvas: (w: number, h: number) => Canvas) {
   const clouds: (Canvas | null)[] = PALETTES.map(() => null);
   // The cloud being painted: its pixels so far and the next row
@@ -211,43 +253,7 @@ export function createNebula(makeCanvas: (w: number, h: number) => Canvas) {
     bright: 0.4 + 0.6 * rnd(),
     blue: rnd() < 0.7,
   }));
-  // Tiny points around the brightest newborn stars give each knot a
-  // sense of scale. Project one sprite per knot at its depth in the gas.
-  function starSprite(rgb: string, cluster: boolean) {
-    const c = makeCanvas(96, 96);
-    const g = c.getContext('2d') as Ctx;
-    const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
-    grad.addColorStop(0, '#fff');
-    grad.addColorStop(.045, '#fff');
-    grad.addColorStop(.12, `rgba(${rgb},.7)`);
-    grad.addColorStop(.32, `rgba(${rgb},.22)`);
-    grad.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 96, 96);
-    if (cluster) {
-      g.translate(48, 48);
-      g.fillStyle = '#fff';
-      for (let i = 0; i < 22; i++) {
-        const a = rnd() * Math.PI * 2;
-        const r = 9 + rnd() * 34;
-        const size = 1 + rnd() * 1.8;
-        g.globalAlpha = .25 + .7 * rnd();
-        g.fillRect(Math.cos(a) * r, Math.sin(a) * r, size, size);
-      }
-      g.globalAlpha = .66;
-      for (let i = 0; i < 4; i++) {
-        g.rotate(Math.PI / 2);
-        g.beginPath();
-        g.moveTo(-1.4, 0);
-        g.lineTo(0, i % 2 ? 36 : 24);
-        g.lineTo(1.4, 0);
-        g.fill();
-      }
-    }
-    return c;
-  }
-  const blue = [starSprite('149,193,255', false), starSprite('116,164,255', true)];
-  const gold = [starSprite('255,184,135', false), starSprite('255,153,101', true)];
+  const { blue, gold } = createDawnStars(makeCanvas, rnd);
 
   return {
     /** Paint a little more of the clouds; call every frame until `ready`. */

@@ -148,10 +148,13 @@ Scrolling no longer advances astronomical time or swings the camera between sect
 
 Two illustrated nebulae emerge around the mountain ridge and frame the text. Each follows
 its own path through blue, violet, teal and amber. Wisps drift across the clouds while
-the catalog stars stay in place. Hover over a named object for its label or click empty
-sky to launch a meteor. In the last screen of scrolling, the clouds lift away and the
-camera tilts toward the eastern horizon. Amman’s weather and local time determine the
-final colors (§3c). Reduced motion keeps the camera and clouds still and omits the wisps.
+the catalog stars stay in place. Fainter stars fill the gaps, and a few brighter ones
+share the blue and amber clusters from Cosmic Dawn. Hover over a named object for its
+label or click empty sky to launch a meteor.
+
+In the last screen of scrolling, the clouds lift away and the camera tilts toward the
+eastern horizon. Amman’s weather and local time determine the final colors (§3c).
+Reduced motion keeps the camera and clouds still and omits the wisps.
 
 Run `node scripts/paint-reading-sky.mjs` from the repository root to regenerate the three
 `public/space/reading-*.webp` images after editing the artwork. Commit them with the script.

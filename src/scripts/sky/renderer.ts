@@ -23,6 +23,7 @@ import { daylight, LOOKS, now as clockNow, PLANETS, RAD, night, planets, siderea
 import { camera, named, projectOne, projectVector, starColor, starMag, stars, type View } from './catalog';
 import { createMeteors, DAY_METEOR_DIM, DAY_METEORS } from './meteors';
 import { CLEAR_SKY, createWeatherSky, veilOf, weatherSky, type SkyWeather } from './weather';
+import { createDawnStars } from './nebula';
 import { readingSky } from './reading';
 import { drawMilkyWay } from './milky-way';
 
@@ -194,6 +195,7 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
   const milky = makeCanvas(1, 1);
   const mctx = milky.getContext('2d') as Ctx;
   const milkySprite = softSprite(128, '205,215,255', 0.35);
+  const dawn = createDawnStars(makeCanvas);
   const flares = STAR_COLORS.map(c => starburst(hex(c)));
   const glows = STAR_COLORS.map((c) => softSprite(32, hex(c)));
   const planetGlows = Object.fromEntries(
@@ -311,7 +313,9 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
   function drawStars(time: number, dim: number, detail: number) {
     // Zooming in shows fainter stars, as through a telescope: one magnitude per doubling
     const zoom = view.f / (Math.hypot(w, h) / 2);
-    const limit = BASE_LIMIT + Math.max(0, Math.log2(zoom));
+    // Reveal the catalog down to magnitude six while reading. The same
+    // dimming curve still applies, and the city keeps its original sky.
+    const limit = BASE_LIMIT + Math.max(0, Math.log2(zoom)) + 0.85 * detail;
     for (let i = 0; i < stars.length; i++) {
       const mag = starMag[i];
       if (mag > limit) break; // the catalog is sorted brightest first
@@ -337,6 +341,15 @@ export function createSky(canvas: Canvas, emit: (event: SkyEvent) => void = () =
           ctx.drawImage(flares[starColor[i]], x - size / 2, y - size / 2, size, size);
           ctx.globalAlpha = alpha;
         }
+      } else if (detail && mag < 4.4) {
+        // Use the catalog index so a star keeps its shape across frames,
+        // language switches and resizes. Only a few get a cluster.
+        const cluster = mag < 3.35 && i % 3 === 0;
+        const sprite = starColor[i] < 2 ? dawn.blue : dawn.gold;
+        const size = cluster ? 38 * r : 12 * r;
+        ctx.globalAlpha = alpha * detail * (cluster ? 0.92 : 0.7);
+        ctx.drawImage(sprite[cluster ? 1 : 0], x - size / 2, y - size / 2, size, size);
+        ctx.globalAlpha = alpha;
       }
       ctx.fillStyle = STAR_COLORS[starColor[i]];
       if (r < 1) {
