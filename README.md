@@ -229,9 +229,10 @@ the local colors of the grains. The Milky Way stays aligned with the Sun marker.
 If WebGL is unavailable or loses its context, the original portraits take over.
 Reading view and reduced motion skip the experiment.
 
-Use `?dust=hover` to try the mouse interaction. Sweep over a spiral arm to lift
-nearby grains into a curved trail. Pause and they settle back into the arm.
-The underlying portrait stays in place. Touch gestures keep their normal scrolling.
+Use `?dust=hover` to try the mouse interaction. Trace a spiral arm slowly and a
+small patch of grains will turn, catch the light and settle back into the arm.
+A quick pass leaves only a faint glint. The portrait stays in place and touch
+gestures keep their normal scrolling.
 
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes

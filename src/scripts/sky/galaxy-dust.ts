@@ -17,12 +17,18 @@ const profiles = {
   cigar: { id: 4, pitch: 0, power: .79 },
 } satisfies Record<GalaxyKind, { id: number; pitch: number; power: number }>;
 
+// Sample the mouse at a fixed cadence. Each position eases in and out
+// independently, so a fast jump never sweeps dust across the gap.
+const samples = 12;
+const interval = .1;
+
 const vertex = `#version 300 es
 precision highp float;
 uniform float time, travel, resolution, density, assembly;
 uniform float bearing, tilt, pitch;
-uniform vec4 cursor; // xy and radius in the projected disc, strength
-uniform vec2 tail;
+uniform vec3 touches[${samples}]; // projected xy and weight
+uniform int touchCount;
+uniform float radius;
 uniform int galaxy;
 const int ANDROMEDA = 1, MILKY_WAY = 2, SOMBRERO = 3, CIGAR = 4;
 uniform bool disc;
@@ -133,19 +139,23 @@ void main() {
   gl_Position = project(p);
   float perspective = 1. / gl_Position.w;
   vec2 pos = gl_Position.xy * perspective;
-  // Stir a small volume around the mouse. A soft wake curves behind
-  // fast strokes. Each grain's seed determines how far it floats free.
+  // A small turn around the weighted center preserves the density of the
+  // arm. Grains at different depths catch the light a little differently.
   float stirred = 0.;
-  if (cursor.w > 0.) {
-    vec2 delta = pos - cursor.xy;
-    float along = clamp(dot(delta,tail) / max(dot(tail,tail),.00001), 0., 1.);
-    vec2 local = (delta - tail*along) / cursor.z;
-    float influence = (1. - smoothstep(.03,1.,length(local))) * cursor.w;
-    stirred = influence * (1. - .68*along) * (.45 + .55*grain);
-    vec2 tangent = vec2(-local.y,local.x);
-    vec2 flutter = vec2(cos(phase + time*1.7),sin(phase + time*1.7));
-    vec2 offset = cursor.z * (.68*local + .96*tangent + .165*flutter) - .21*tail;
-    pos += offset * stirred;
+  vec2 moment = vec2(0.);
+  for (int i = 0; i < touchCount; i++) {
+    vec2 local = (pos - touches[i].xy) / radius;
+    float falloff = max(0., 1. - dot(local,local));
+    float weight = touches[i].z * falloff * falloff * falloff;
+    moment += weight * local;
+    stirred += weight;
+  }
+  if (stirred > .0001) {
+    vec2 local = moment / stirred;
+    stirred *= assembly * (.49 + .51*grain);
+    vec2 turn = rotate(.83*stirred) * local - local;
+    vec2 shimmer = vec2(cos(phase),sin(phase)) * (.045*stirred);
+    pos += radius * (turn + shimmer);
     gl_Position.xy = pos * gl_Position.w;
   }
   float edge = 1. - smoothstep(.79,.985,max(abs(pos.x),abs(pos.y)));
@@ -179,8 +189,8 @@ void main() {
   float beacon = smoothstep(.998,1.,grain);
   gl_PointSize *= 1. + 2.1 * beacon;
   knot *= 1. - .59 * beacon;
-  gl_PointSize *= 1. + .42*stirred;
-  color = mix(color, vec3(1.), .21*stirred);
+  gl_PointSize *= 1. + .16*stirred;
+  color = mix(color, vec3(1.), .06*stirred);
   float emission = smoothstep(.04,.65,galaxy >= SOMBRERO ? gas.r : gas.b);
   color = mix(color, gas / max(.12,max(gas.r,gas.b)), .24);
   // Thread scarlet grains through M82's white bar and both plumes.
@@ -193,7 +203,7 @@ void main() {
   // Let the warm nucleus show through without clipping it to white.
   float glimmer = mix(1., .36 + .33*emission + .13*jewel, assembly);
   glimmer *= mix(1.,.27 + .73*smoothstep(.05,.17,r),assembly);
-  glimmer *= 1. + .78*stirred;
+  glimmer *= 1. + .26*stirred;
   light = color * density * glimmer * edge * fade * pulse * knot * (.65 + .6*crest + jewel);
 }`;
 
@@ -282,35 +292,46 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   const progress = gl.getUniformLocation(program, 'travel');
   const assembly = gl.getUniformLocation(program, 'assembly');
   const disc = gl.getUniformLocation(program, 'disc');
-  const cursor = gl.getUniformLocation(program, 'cursor');
-  const tail = gl.getUniformLocation(program, 'tail');
-  // Two damped positions follow a stroke in CSS pixels. Update once per
-  // frame even where two galaxies overlap, then project into each view.
-  let x = 0, y = 0, tx = 0, ty = 0, trailX = 0, trailY = 0, strength = 0, hold = 0;
+  const touches = gl.getUniformLocation(program, 'touches[0]');
+  const touchCount = gl.getUniformLocation(program, 'touchCount');
+  const radius = gl.getUniformLocation(program, 'radius');
+  const history = Array.from({ length: samples }, () => ({ x: 0, y: 0, age: Infinity, weight: 0 }));
+  const projected = new Float32Array(samples * 3);
+  let x = 0, y = 0, hold = 0, next = 0, slot = 0, active = false;
   function move(px: number, py: number) {
-    if (!strength || Math.hypot(px - tx, py - ty) > 240) {
-      x = trailX = px;
-      y = trailY = py;
-      strength = 0;
-    }
-    tx = px;
-    ty = py;
-    hold = .32;
+    x = px;
+    y = py;
+    hold = .5;
   }
   function release() {
     hold = 0;
   }
   function advance(dt: number) {
-    if (!hold && !strength) return false;
-    const follow = 1 - Math.exp(-dt / .045);
-    const trail = 1 - Math.exp(-dt / .18);
-    x += (tx - x) * follow;
-    y += (ty - y) * follow;
-    trailX += (x - trailX) * trail;
-    trailY += (y - trailY) * trail;
+    if (!hold && !active) return false;
+    next -= dt;
+    if (hold > 0 && next <= 0) {
+      const point = history[slot];
+      point.x = x;
+      point.y = y;
+      point.age = -next;
+      slot = (slot + 1) % samples;
+      next += interval;
+    }
+    next = Math.max(0, next);
     hold = Math.max(0, hold - dt);
-    strength += ((hold ? 1 : 0) - strength) * (hold ? follow : trail);
-    if (!hold && strength < .005) strength = 0;
+    // One smooth pulse per sample. Overlapping weights sum to one for
+    // sustained movement. A quick pass only leaves a faint glint.
+    const duration = samples * interval;
+    active = false;
+    for (const point of history) {
+      if (point.age >= duration) {
+        point.weight = 0;
+        continue;
+      }
+      point.weight = (1 - Math.cos(2 * Math.PI * point.age / duration)) / samples;
+      point.age += dt;
+      active = true;
+    }
     return true;
   }
   const draw = (
@@ -330,11 +351,20 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     gl.uniform1f(time, seconds);
     gl.uniform1f(progress, travel);
     gl.uniform1f(assembly, bound);
-    const scale = 2 / size;
-    const radius = Math.min(124, .155*size);
-    const length = Math.max(1, Math.hypot(x - trailX, y - trailY) / radius);
-    gl.uniform4f(cursor, (x - cx)*scale, (cy - y)*scale, radius*scale, strength * bound);
-    gl.uniform2f(tail, (trailX - x)*scale / length, (y - trailY)*scale / length);
+    let n = 0;
+    if (active && bound > 0) {
+      const scale = 2 / size;
+      const reach = Math.min(60, .078 * size);
+      for (const point of history) {
+        if (!point.weight || Math.max(Math.abs(point.x - cx), Math.abs(point.y - cy)) > size / 2 + reach) continue;
+        projected[n++] = (point.x - cx) * scale;
+        projected[n++] = (cy - point.y) * scale;
+        projected[n++] = point.weight;
+      }
+      gl.uniform1f(radius, reach * scale);
+      if (n) gl.uniform3fv(touches, projected, 0, n);
+    }
+    gl.uniform1i(touchCount, n / 3);
     if (bound > 0) {
       gl.uniform1i(disc, 1);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
