@@ -720,7 +720,9 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
         const assembly = g.last - g.first === 1
           ? smooth(-.34, .31, travel) * (1 - smooth(1, 1.96, travel))
           : smooth(-.47, .19, travel) * (1 - smooth(.75, 1.39, travel));
-        image = hologram.draw(g.kind, g.angle, g.tilt, clock, travel, assembly) ?? disc;
+        // The first grains drift free before settling into Sombrero's ring.
+        const bound = g.kind === 'sombrero' ? assembly * smooth(.86, 1.31, u) : assembly;
+        image = hologram.draw(g.kind, g.angle, g.tilt, clock, travel, bound) ?? disc;
       }
       ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
       clusters(g, x, y, size, alpha);
@@ -955,7 +957,12 @@ export function createJourney(canvas: Canvas, _emit: (event: never) => void = ()
       return;
     }
     const camera = home > 0 ? lastStop + home : z / stride;
-    const galaxyLight = born * cosmos * (1 - pre) * (1 - 0.32 * flightDim);
+    // Leave a stretch of open stars after Cosmic Dawn. Fade the entire
+    // hybrid together, including its clustered stars and reflected light.
+    const reveal = !reduced && (dustRequested || hologram)
+      ? smooth(GENESIS.cosmos[1] + .08, 1.04, u)
+      : cosmos;
+    const galaxyLight = born * reveal * (1 - pre) * (1 - 0.32 * flightDim);
     const spill = reflectedLight(camera, galaxyLight);
     const space = (base: number[], amount: number) => base.map((v, i) => v + amount * spill[i]);
     // Amman's weather tints its sky as the camera comes down into it
