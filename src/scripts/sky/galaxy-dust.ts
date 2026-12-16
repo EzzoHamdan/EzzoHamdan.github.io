@@ -21,6 +21,13 @@ const vertex = `#version 300 es
 precision highp float;
 uniform float time, travel, resolution, density, assembly;
 uniform float bearing, tilt, pitch;
+// Keep the stroke width independent of how far a grain can travel.
+layout(location=0) in vec4 previous;
+out vec4 motion;
+uniform vec4 stroke;
+uniform vec2 brush; // influence radius and displacement scale in projected space
+uniform float dt;
+uniform bool brushing;
 uniform int galaxy;
 const int ANDROMEDA = 1, MILKY_WAY = 2, SOMBRERO = 3, CIGAR = 4;
 uniform bool disc;
@@ -51,7 +58,38 @@ vec4 project(vec3 p) {
   p.xy = rotate(bearing) * p.xy;
   return vec4(p.x,-p.y,0.,1. - p.z * .12 * depth);
 }
+// Exact critically damped return. An isolated push peaks after 1/rate
+// seconds, then follows the grain's own orbit back without overshooting.
+vec4 disperse(vec2 pos, float grain, float phase) {
+  vec2 offset = previous.xy;
+  vec2 push = previous.zw;
+  if (brushing) {
+    // Short strokes part the dust to either side and carry a little along.
+    // Measure from the undisturbed orbit, even on a second pass.
+    vec2 path = stroke.zw;
+    vec2 delta = (pos - stroke.xy) / brush.x;
+    float along = clamp(dot(delta,path) / max(dot(path,path),.00001),0.,1.);
+    vec2 local = delta - along*path;
+    float d = length(local);
+    if (d < 1.) {
+      vec2 heading = path / (.055 + length(path));
+      vec2 away = local / (.08 + d);
+      away -= .82 * heading * dot(away,heading);
+      vec2 scatter = vec2(cos(phase),sin(phase));
+      vec2 direction = .69*away + (.27 + .54*fract(phase*17.9))*scatter + .19*heading;
+      float reach = (1. - smoothstep(.04,1.,d)) * (.34 + .84*grain);
+      // Repeated passes can stir a returning grain without piling up speed.
+      vec2 target = direction * reach;
+      float available = length(target) - length(push) - .85*length(offset);
+      push += target * max(0.,available) / max(.0001,length(target));
+    }
+  }
+  float rate = 1.78 + 1.35 * fract(phase * 7.31);
+  float decay = exp(-rate * dt);
+  return vec4(offset + push * (2.71828 * rate * dt),push) * decay;
+}
 void main() {
+  motion = vec4(0.);
   if (disc) {
     uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     vec2 surface = rotate(-bearing) * (uv * 2. - 1.);
@@ -131,6 +169,11 @@ void main() {
   gl_Position = project(p);
   float perspective = 1. / gl_Position.w;
   vec2 pos = gl_Position.xy * perspective;
+  if (dt > 0.) {
+    motion = disperse(pos, grain, phase);
+    pos += motion.xy * assembly * brush.y;
+    gl_Position.xy = pos * gl_Position.w;
+  }
   float edge = 1. - smoothstep(.79,.985,max(abs(pos.x),abs(pos.y)));
   float fade = 1. - smoothstep(.68,.96,r);
   if (wind) fade *= smoothstep(0.,.12,r) * (1. - smoothstep(.2,.86,r));
@@ -222,6 +265,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     gl.attachShader(program, shader);
     gl.deleteShader(shader);
   }
+  gl.transformFeedbackVaryings(program, ['motion'], gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     console.warn('Galaxy particle shader unavailable', gl.getProgramInfoLog(program));
@@ -262,7 +306,69 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   const progress = gl.getUniformLocation(program, 'travel');
   const assembly = gl.getUniformLocation(program, 'assembly');
   const disc = gl.getUniformLocation(program, 'disc');
-  const draw = (kind: GalaxyKind, angle: number, inclination: number, seconds: number, travel: number, bound: number) => {
+  const brushing = gl.getUniformLocation(program, 'brushing');
+  const stroke = gl.getUniformLocation(program, 'stroke');
+  const brush = gl.getUniformLocation(program, 'brush');
+  const elapsed = gl.getUniformLocation(program, 'dt');
+  const count = small ? 54000 : 105000;
+  // Allocate only for a galaxy the mouse has actually crossed. Each draw
+  // reads the previous offsets and writes the next ones on the GPU.
+  type Trail = { read: WebGLBuffer; write: WebGLBuffer; idle: number; elapsed: number };
+  const trails = new Map<GalaxyKind, Trail>();
+  const createTrail = (): Trail | undefined => {
+    const read = gl.createBuffer();
+    const write = gl.createBuffer();
+    if (read && write) {
+      for (const buffer of [read, write]) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, count * 4 * Float32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_COPY);
+      }
+      if (gl.getError() === gl.NO_ERROR) return { read, write, idle: 0, elapsed: step };
+    }
+    gl.deleteBuffer(read);
+    gl.deleteBuffer(write);
+  };
+
+  type Point = { x: number; y: number };
+  let pending: Point | undefined, current: Point | undefined;
+  let step = 0;
+  let from = { x: 0, y: 0 }, last = from, idle = Infinity;
+  function move(point: Point) {
+    pending = point;
+  }
+  function release() {
+    pending = undefined;
+    idle = Infinity;
+  }
+  const advance = (dt: number) => {
+    // Slow the grains while sampling the pointer in real time.
+    step = dt * .33;
+    current = pending;
+    pending = undefined;
+    idle += dt;
+    if (current) {
+      // Crossing a control or jumping the pointer starts a separate stroke.
+      const jump = Math.hypot(current.x - last.x, current.y - last.y);
+      from = idle > .1 || jump > 100 ? current : last;
+      last = current;
+      idle = 0;
+    }
+    for (const [kind, trail] of trails) {
+      trail.elapsed += step;
+      trail.idle += step;
+      // Even the slowest grain is within a fraction of a pixel by now.
+      if (trail.idle > 5) {
+        gl.deleteBuffer(trail.read);
+        gl.deleteBuffer(trail.write);
+        trails.delete(kind);
+      }
+    }
+    return !!current || trails.size > 0;
+  };
+  const draw = (
+    kind: GalaxyKind, angle: number, inclination: number, seconds: number, travel: number,
+    bound: number, cx: number, cy: number, size: number,
+  ) => {
     const map = maps.get(kind);
     if (!map || gl.isContextLost()) return;
     const profile = profiles[kind];
@@ -281,8 +387,41 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.uniform1i(disc, 0);
-    gl.drawArrays(gl.POINTS, 0, small ? 54000 : 105000);
+    const displacement = Math.min(54, .07 * size);
+    const reach = displacement * .5;
+    const hit = current && bound > .1 && Math.hypot(current.x - cx, current.y - cy) < size / 2 + reach;
+    let trail = trails.get(kind);
+    if (hit && !trail) {
+      trail = createTrail();
+      if (trail) trails.set(kind, trail);
+    }
+    if (!trail) {
+      gl.uniform1f(elapsed, 0);
+      gl.drawArrays(gl.POINTS, 0, count);
+      return surface;
+    }
+    if (hit && current) {
+      trail.idle = 0;
+      gl.uniform4f(stroke, 2*(from.x - cx)/size, 2*(cy - from.y)/size,
+        (current.x - from.x)/reach, (from.y - current.y)/reach);
+    }
+    gl.uniform1i(brushing, hit ? 1 : 0);
+    gl.uniform2f(brush, 2 * reach / size, 2 * displacement / size);
+    gl.uniform1f(elapsed, trail.elapsed);
+    trail.elapsed = 0;
+    gl.bindBuffer(gl.ARRAY_BUFFER, trail.read);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, trail.write);
+    gl.beginTransformFeedback(gl.POINTS);
+    gl.drawArrays(gl.POINTS, 0, count);
+    gl.endTransformFeedback();
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+    gl.disableVertexAttribArray(0);
+    const saved = trail.read;
+    trail.read = trail.write;
+    trail.write = saved;
     return surface;
   };
-  return { upload, draw };
+  return { upload, draw, move, release, advance };
 }
