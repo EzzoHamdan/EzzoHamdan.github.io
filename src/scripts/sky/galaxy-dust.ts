@@ -341,7 +341,8 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     idle = Infinity;
   }
   const advance = (dt: number) => {
-    step = dt;
+    // Slow the grains while sampling the pointer in real time.
+    step = dt * .7;
     current = pending;
     pending = undefined;
     idle += dt;
@@ -353,8 +354,8 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
       idle = 0;
     }
     for (const [kind, trail] of trails) {
-      trail.elapsed += dt;
-      trail.idle += dt;
+      trail.elapsed += step;
+      trail.idle += step;
       // Even the slowest grain is within a fraction of a pixel by now.
       if (trail.idle > 5) {
         gl.deleteBuffer(trail.read);
@@ -386,7 +387,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.uniform1i(disc, 0);
-    const reach = Math.min(60, .078 * size);
+    const reach = Math.min(54, .07 * size);
     const hit = current && bound > .1 && Math.hypot(current.x - cx, current.y - cy) < size / 2 + reach;
     let trail = trails.get(kind);
     if (hit && !trail) {
