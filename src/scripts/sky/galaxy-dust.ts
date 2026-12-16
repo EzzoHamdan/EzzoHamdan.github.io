@@ -342,7 +342,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   }
   const advance = (dt: number) => {
     // Slow the grains while sampling the pointer in real time.
-    step = dt * .45;
+    step = dt * .33;
     current = pending;
     pending = undefined;
     idle += dt;
@@ -388,7 +388,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
     }
     gl.uniform1i(disc, 0);
     const displacement = Math.min(54, .07 * size);
-    const reach = displacement * 2 / 3;
+    const reach = displacement * .5;
     const hit = current && bound > .1 && Math.hypot(current.x - cx, current.y - cy) < size / 2 + reach;
     let trail = trails.get(kind);
     if (hit && !trail) {
