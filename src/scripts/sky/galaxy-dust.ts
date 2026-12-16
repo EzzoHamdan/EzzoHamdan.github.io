@@ -21,12 +21,12 @@ const vertex = `#version 300 es
 precision highp float;
 uniform float time, travel, resolution, density, assembly;
 uniform float bearing, tilt, pitch;
-// Transform feedback keeps each grain's displacement and impulse in
-// units of the brush radius. Both are zero on the ordinary journey.
+// Keep the stroke width independent of how far a grain can travel.
 layout(location=0) in vec4 previous;
 out vec4 motion;
 uniform vec4 stroke;
-uniform float radius, dt;
+uniform vec2 brush; // influence radius and displacement scale in projected space
+uniform float dt;
 uniform bool brushing;
 uniform int galaxy;
 const int ANDROMEDA = 1, MILKY_WAY = 2, SOMBRERO = 3, CIGAR = 4;
@@ -67,7 +67,7 @@ vec4 disperse(vec2 pos, float grain, float phase) {
     // Short strokes part the dust to either side and carry a little along.
     // Measure from the undisturbed orbit, even on a second pass.
     vec2 path = stroke.zw;
-    vec2 delta = (pos - stroke.xy) / radius;
+    vec2 delta = (pos - stroke.xy) / brush.x;
     float along = clamp(dot(delta,path) / max(dot(path,path),.00001),0.,1.);
     vec2 local = delta - along*path;
     float d = length(local);
@@ -171,7 +171,7 @@ void main() {
   vec2 pos = gl_Position.xy * perspective;
   if (dt > 0.) {
     motion = disperse(pos, grain, phase);
-    pos += motion.xy * assembly * radius;
+    pos += motion.xy * assembly * brush.y;
     gl_Position.xy = pos * gl_Position.w;
   }
   float edge = 1. - smoothstep(.79,.985,max(abs(pos.x),abs(pos.y)));
@@ -308,7 +308,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   const disc = gl.getUniformLocation(program, 'disc');
   const brushing = gl.getUniformLocation(program, 'brushing');
   const stroke = gl.getUniformLocation(program, 'stroke');
-  const radius = gl.getUniformLocation(program, 'radius');
+  const brush = gl.getUniformLocation(program, 'brush');
   const elapsed = gl.getUniformLocation(program, 'dt');
   const count = small ? 54000 : 105000;
   // Allocate only for a galaxy the mouse has actually crossed. Each draw
@@ -342,7 +342,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
   }
   const advance = (dt: number) => {
     // Slow the grains while sampling the pointer in real time.
-    step = dt * .7;
+    step = dt * .45;
     current = pending;
     pending = undefined;
     idle += dt;
@@ -387,7 +387,8 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.uniform1i(disc, 0);
-    const reach = Math.min(54, .07 * size);
+    const displacement = Math.min(54, .07 * size);
+    const reach = displacement * 2 / 3;
     const hit = current && bound > .1 && Math.hypot(current.x - cx, current.y - cy) < size / 2 + reach;
     let trail = trails.get(kind);
     if (hit && !trail) {
@@ -405,7 +406,7 @@ export function createGalaxyDust(makeCanvas: (w: number, h: number) => Surface, 
         (current.x - from.x)/reach, (from.y - current.y)/reach);
     }
     gl.uniform1i(brushing, hit ? 1 : 0);
-    gl.uniform1f(radius, 2 * reach / size);
+    gl.uniform2f(brush, 2 * reach / size, 2 * displacement / size);
     gl.uniform1f(elapsed, trail.elapsed);
     trail.elapsed = 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, trail.read);
