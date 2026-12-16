@@ -27,7 +27,7 @@
 | Production build to `dist/` | `npm run build` |
 | Check the build (links, JSON-LD, hreflang, language rule, drafts) | `npm run check` |
 | Preview the production build | `npm run preview`, then stop it with `npx astro preview stop` |
-| Compare the five galaxies | [Journey](http://localhost:4321/#about) · [Scroll and hover](http://localhost:4321/?dust=hover#projects) · [Portraits only](http://localhost:4321/?dust=off#about) |
+| Compare the five galaxies | [Journey](http://localhost:4321/#projects) · [Scroll only](http://localhost:4321/?dust#projects) · [Portraits only](http://localhost:4321/?dust=off#projects) |
 | Switch to Reading view | <http://localhost:4321/?read> or <http://localhost:4321/ar/?read> |
 | See Amman at another hour (§3c) | Add `?at=HH:MM` (Amman time), e.g. <http://localhost:4321/?at=21:00> |
 | See Amman in any weather (§3d) | Add `?weather=` (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `storm`, `snow`, `dust`, optionally `,windy`), e.g. <http://localhost:4321/?weather=snow&at=21:00> |
@@ -229,10 +229,10 @@ the local colors of the grains. The Milky Way stays aligned with the Sun marker.
 If WebGL is unavailable or loses its context, the original portraits take over.
 Use `?dust=off` to see those portraits alone. Reading view and reduced motion skip the particles.
 
-Use `?dust=hover` to try the mouse interaction. Trace a path across the galaxy
-and nearby grains drift apart. Each grain returns to its orbit at its own pace
-over the next few seconds. The underlying portrait stays in place and touch
-gestures keep their normal scrolling.
+Trace a path across a galaxy with the mouse and nearby grains drift apart.
+Each grain returns to its orbit at its own pace. The underlying portrait stays
+in place and touch gestures keep their normal scrolling. Use `?dust` for the
+scroll animation alone.
 
 Each galaxy grows along a fixed sightline. Its core, halo and stars share the same reference
 point, so scrolling backward retraces the approach. The renderer loads the spiral arms and dust lanes

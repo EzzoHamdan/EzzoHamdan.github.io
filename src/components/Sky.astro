@@ -23,6 +23,7 @@
   });
   const modes = document.documentElement.classList;
   const journey = modes.contains('journey') ? startJourney() : modes.contains('compact') ? startCompactJourney() : null;
+  const dustMode = new URLSearchParams(location.search).get('dust');
 
   // What the camera is looking at, as it moves from section to section
   const viewCaption = document.getElementById('sky-view') as HTMLElement;
@@ -74,7 +75,7 @@
 
   type Message = SkyMessage | JourneyMessage;
   async function connect(): Promise<(msg: Message) => void> {
-    const dust = !!journey && !motion.matches && new URLSearchParams(location.search).get('dust') !== 'off';
+    const dust = !!journey && !motion.matches && dustMode !== 'off';
     const init = { ...size(), dust, lang, reducedMotion: motion.matches, calm, mode: journey ? 'journey' : 'dome', clockOffset: clockOffset() } as const;
     if ('transferControlToOffscreen' in canvas) {
       const worker = new Worker(new URL('../scripts/sky/worker.ts', import.meta.url), { type: 'module' });
@@ -140,7 +141,7 @@
     };
     if (journey) {
       journey.attach(post);
-      if (new URLSearchParams(location.search).get('dust') === 'hover') {
+      if (dustMode === null || dustMode === 'hover') {
         // The project and education panels span open sky. Let a mouse
         // reach through their empty space, keeping controls and text clear.
         let active = false;
